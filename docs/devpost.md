@@ -4,6 +4,9 @@ Hackathon: AI OpenBuild (https://ai-openbuild.devpost.com/)
 Deadline: 10 December 2026, 11:45pm EST
 Team: one student
 
+Repo: https://github.com/xuyingjie-sdust/lumen-see-for-me
+Live demo: https://xuyingjie-sdust.github.io/lumen-see-for-me/
+
 ## Inspiration
 
 Chinese medicine boxes and food packs often do not print a single expiry date. They print 生产日期 and 保质期：12个月, and they expect you to add. Ingredient lists use 花生, 牛奶, 鸡蛋, 麸质, sometimes without an English “contains” line.

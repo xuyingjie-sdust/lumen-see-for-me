@@ -4,6 +4,10 @@
 
 The photo never leaves the device in the default mode. There is no Lumen server. After the first load, the page works offline.
 
+Live demo: https://xuyingjie-sdust.github.io/lumen-see-for-me/
+
+Source: https://github.com/xuyingjie-sdust/lumen-see-for-me
+
 Chinese labels come first. A box that prints 生产日期 and 保质期：12个月 does not need a separate expiry line. Lumen adds the months itself. English labels work too.
 
 ## How this differs from Be My Eyes, Seeing AI, and Envision
@@ -127,7 +131,7 @@ Surge, from the repo root:
 npx surge dist
 ```
 
-GitHub Pages: publish `dist/`. The asset paths assume the site is at the domain root. For a project site under `/repo-name/`, set `base` in `vite.config.ts` to `/repo-name/` and build again.
+GitHub Pages: the live site is https://xuyingjie-sdust.github.io/lumen-see-for-me/ . `dist/` is published from the `gh-pages` branch. Asset paths are relative (`base: './'` in `vite.config.ts`).
 
 To try offline: open the preview once while online, then switch the browser to offline and reload. Reading a demo still works.
 
