@@ -1,0 +1,202 @@
+{
+ "mm2-000": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-001": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-002": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-003": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-004": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-005": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-007": {
+  "ok": false,
+  "note": "image-01 drew a phone screen, not a package"
+ },
+ "mm2-008": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-009": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-010": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-011": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-012": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-013": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-014": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-015": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-016": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-017": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-018": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-019": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-021": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-023": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-024": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-025": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-026": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-027": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-028": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-029": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-030": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-031": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-032": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-033": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-034": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-035": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-036": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-037": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-038": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-039": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-040": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-041": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-042": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-043": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-044": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-045": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-046": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-047": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-048": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-049": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ },
+ "mm2-050": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-051": {
+  "ok": true,
+  "note": "blank face detected; composited text sits on package face (visual check)"
+ },
+ "mm2-052": {
+  "ok": false,
+  "note": "no blank face quad detected"
+ }
+}

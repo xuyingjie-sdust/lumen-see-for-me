@@ -1,0 +1,868 @@
+{
+ "synth2": {
+  "n_specs": 324,
+  "n_mm_labeled": 324,
+  "n_lumen": 324,
+  "n_all3": 324,
+  "intended_vs_minimax": {
+   "name_exact": {
+    "k": 318,
+    "n": 324,
+    "p": 0.981,
+    "lo": 0.96,
+    "hi": 0.991
+   },
+   "expiry_exact": {
+    "k": 324,
+    "n": 324,
+    "p": 1.0,
+    "lo": 0.988,
+    "hi": 1.0
+   },
+   "strength_exact": {
+    "k": 144,
+    "n": 144,
+    "p": 1.0,
+    "lo": 0.974,
+    "hi": 1
+   },
+   "status_kappa": 1.0,
+   "allergen_kappa_def4": 0.952,
+   "allergen_set_exact_def4": {
+    "k": 164,
+    "n": 180,
+    "p": 0.911,
+    "lo": 0.86,
+    "hi": 0.945
+   }
+  },
+  "intended_vs_lumen": {
+   "name_exact": {
+    "k": 97,
+    "n": 324,
+    "p": 0.299,
+    "lo": 0.252,
+    "hi": 0.351
+   },
+   "expiry_exact": {
+    "k": 251,
+    "n": 324,
+    "p": 0.775,
+    "lo": 0.726,
+    "hi": 0.817
+   },
+   "strength_exact": {
+    "k": 65,
+    "n": 144,
+    "p": 0.451,
+    "lo": 0.372,
+    "hi": 0.533
+   },
+   "status_kappa": 0.712,
+   "allergen_kappa_def4": 0.867,
+   "allergen_set_exact_def4": {
+    "k": 151,
+    "n": 180,
+    "p": 0.839,
+    "lo": 0.778,
+    "hi": 0.885
+   }
+  },
+  "minimax_vs_lumen": {
+   "name_exact": {
+    "k": 94,
+    "n": 324,
+    "p": 0.29,
+    "lo": 0.243,
+    "hi": 0.342
+   },
+   "expiry_exact": {
+    "k": 251,
+    "n": 324,
+    "p": 0.775,
+    "lo": 0.726,
+    "hi": 0.817
+   },
+   "strength_exact": {
+    "k": 65,
+    "n": 144,
+    "p": 0.451,
+    "lo": 0.372,
+    "hi": 0.533
+   },
+   "status_kappa": 0.712,
+   "allergen_kappa_def4": 0.82,
+   "allergen_set_exact_def4": {
+    "k": 137,
+    "n": 180,
+    "p": 0.761,
+    "lo": 0.694,
+    "hi": 0.818
+   }
+  },
+  "expiry_exact_zh": {
+   "minimax": {
+    "k": 182,
+    "n": 182,
+    "p": 1.0,
+    "lo": 0.979,
+    "hi": 1.0
+   },
+   "lumen": {
+    "k": 134,
+    "n": 182,
+    "p": 0.736,
+    "lo": 0.668,
+    "hi": 0.795
+   }
+  },
+  "expiry_exact_en": {
+   "minimax": {
+    "k": 142,
+    "n": 142,
+    "p": 1.0,
+    "lo": 0.974,
+    "hi": 1
+   },
+   "lumen": {
+    "k": 117,
+    "n": 142,
+    "p": 0.824,
+    "lo": 0.753,
+    "hi": 0.878
+   }
+  },
+  "minimax_lumen_expiry_disagreements": 73,
+  "disagreement_examples": [
+   {
+    "id": "mm2-005-02",
+    "field": "expiry",
+    "intended": "2028-09-27",
+    "minimax": "2028-09-27",
+    "lumen": null,
+    "stamp": "有效期至：2028.09.27"
+   },
+   {
+    "id": "mm2-011-10",
+    "field": "expiry",
+    "intended": "2026-12-09",
+    "minimax": "2026-12-09",
+    "lumen": null,
+    "stamp": "有效期至：2026.12.09"
+   },
+   {
+    "id": "mm2-013-01",
+    "field": "expiry",
+    "intended": "2026-12-14",
+    "minimax": "2026-12-14",
+    "lumen": "2026-12-01",
+    "stamp": "保质期至：2026.12.14"
+   },
+   {
+    "id": "mm2-013-04",
+    "field": "expiry",
+    "intended": "2025-08-12",
+    "minimax": "2025-08-12",
+    "lumen": "2025-08-01",
+    "stamp": "有效期至：2025.08.12"
+   },
+   {
+    "id": "mm2-013-06",
+    "field": "expiry",
+    "intended": "2029-03-30",
+    "minimax": "2029-03-30",
+    "lumen": null,
+    "stamp": "有效期至：2029.03.30"
+   },
+   {
+    "id": "mm2-013-08",
+    "field": "expiry",
+    "intended": "2025-07-04",
+    "minimax": "2025-07-04",
+    "lumen": null,
+    "stamp": "EXP 2025/07/04"
+   },
+   {
+    "id": "mm2-015-01",
+    "field": "expiry",
+    "intended": "2027-02-10",
+    "minimax": "2027-02-10",
+    "lumen": null,
+    "stamp": "保质期至：2027.02.10"
+   },
+   {
+    "id": "mm2-015-02",
+    "field": "expiry",
+    "intended": "2026-12-12",
+    "minimax": "2026-12-12",
+    "lumen": null,
+    "stamp": "有效期至：2026.12.12"
+   },
+   {
+    "id": "mm2-015-04",
+    "field": "expiry",
+    "intended": "2026-12-11",
+    "minimax": "2026-12-11",
+    "lumen": null,
+    "stamp": "EXP 2026/12/11"
+   },
+   {
+    "id": "mm2-015-09",
+    "field": "expiry",
+    "intended": "2026-12-11",
+    "minimax": "2026-12-11",
+    "lumen": null,
+    "stamp": "保质期至：2026.12.11"
+   },
+   {
+    "id": "mm2-015-11",
+    "field": "expiry",
+    "intended": "2028-01-19",
+    "minimax": "2028-01-19",
+    "lumen": null,
+    "stamp": "保质期至：2028.01.19"
+   },
+   {
+    "id": "mm2-019-06",
+    "field": "expiry",
+    "intended": "2026-12-07",
+    "minimax": "2026-12-07",
+    "lumen": "2026-12-01",
+    "stamp": "有效期至：2026.12.07"
+   },
+   {
+    "id": "mm2-019-09",
+    "field": "expiry",
+    "intended": "2026-12-09",
+    "minimax": "2026-12-09",
+    "lumen": null,
+    "stamp": "保质期至：2026.12.09"
+   },
+   {
+    "id": "mm2-021-00",
+    "field": "expiry",
+    "intended": "2026-01-15",
+    "minimax": "2026-01-15",
+    "lumen": "2026-01-01",
+    "stamp": "保质期至：2026.01.15"
+   },
+   {
+    "id": "mm2-021-01",
+    "field": "expiry",
+    "intended": "2026-12-10",
+    "minimax": "2026-12-10",
+    "lumen": "2026-12-01",
+    "stamp": "Best before 2026-12-10"
+   }
+  ]
+ },
+ "off": {
+  "n_labeled": 157,
+  "n_parsed": 157,
+  "n_unparsed": 0,
+  "minimax_unreadable": 0,
+  "off_vs_minimax": {
+   "kappa": 0.724,
+   "agree": {
+    "k": 544,
+    "n": 595,
+    "p": 0.914,
+    "lo": 0.889,
+    "hi": 0.934
+   },
+   "n_pairs": 595
+  },
+  "off_vs_lumen": {
+   "kappa": 0.646,
+   "agree": {
+    "k": 544,
+    "n": 595,
+    "p": 0.914,
+    "lo": 0.889,
+    "hi": 0.934
+   },
+   "n_pairs": 595
+  },
+  "minimax_vs_lumen": {
+   "kappa": 0.622,
+   "agree": {
+    "k": 529,
+    "n": 595,
+    "p": 0.889,
+    "lo": 0.861,
+    "hi": 0.912
+   },
+   "n_pairs": 595
+  },
+  "per_allergen_kappa_off_vs_minimax": {
+   "peanut": 0.479,
+   "milk": 0.784,
+   "egg": 0.585,
+   "gluten": 0.698
+  },
+  "disagreements": {
+   "minimax_only": 46,
+   "off_only": 5
+  },
+  "images_with_any_def4_disagreement": {
+   "k": 31,
+   "n": 157,
+   "p": 0.197,
+   "lo": 0.143,
+   "hi": 0.267
+  },
+  "examples": [
+   {
+    "id": "off-ingredients-en-5000159521369",
+    "allergen": "egg",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-en-5000159521369",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-en-0858158005039",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0858158005039",
+    "allergen": "milk",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0858158005039",
+    "allergen": "egg",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0858158005039",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0027917026718",
+    "allergen": "egg",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-8007640885129",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-5000128644174",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-5000128644174",
+    "allergen": "egg",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-7038010029530",
+    "allergen": "milk",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-zh-4891525029975",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0034538451263",
+    "allergen": "milk",
+    "off_tag": true,
+    "minimax": false,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0900640031375",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0900640031375",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-8720182695734",
+    "allergen": "milk",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-en-8720182695734",
+    "allergen": "egg",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-en-0818290016973",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0850055502727",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0850055502727",
+    "allergen": "milk",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-en-0850055502727",
+    "allergen": "gluten",
+    "off_tag": true,
+    "minimax": false,
+    "lumen": false
+   },
+   {
+    "id": "off-ingredients-zh-4891028714132",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-zh-4891028714132",
+    "allergen": "milk",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-zh-4891028714132",
+    "allergen": "gluten",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": true
+   },
+   {
+    "id": "off-ingredients-en-7791720024485",
+    "allergen": "peanut",
+    "off_tag": false,
+    "minimax": true,
+    "lumen": false
+   }
+  ],
+  "kappa_off_vs_minimax_zh": {
+   "kappa": 0.533,
+   "n_pairs": 119
+  },
+  "kappa_off_vs_minimax_en": {
+   "kappa": 0.761,
+   "n_pairs": 476
+  },
+  "hand_verified_overlap": 3
+ },
+ "medicine": {
+  "n": 47,
+  "strength_exact_ours_vs_minimax": {
+   "k": 44,
+   "n": 47,
+   "p": 0.936,
+   "lo": 0.828,
+   "hi": 0.978
+  },
+  "strength_exact_ours_vs_lumen": {
+   "k": 0,
+   "n": 47,
+   "p": 0.0,
+   "lo": 0,
+   "hi": 0.076
+  },
+  "name_match_ours_vs_minimax": {
+   "k": 44,
+   "n": 47,
+   "p": 0.936,
+   "lo": 0.828,
+   "hi": 0.978
+  },
+  "category_medicine_minimax": {
+   "k": 46,
+   "n": 47,
+   "p": 0.979,
+   "lo": 0.889,
+   "hi": 0.996
+  },
+  "category_medicine_lumen": {
+   "k": 0,
+   "n": 47,
+   "p": 0.0,
+   "lo": 0,
+   "hi": 0.076
+  },
+  "strength_disagreements": [
+   {
+    "id": "commons-med-med004",
+    "ours": "14g",
+    "minimax": "(400 j.m. + 5 mg + 5000 j.m.)/g"
+   },
+   {
+    "id": "commons-med-med017",
+    "ours": "300mg",
+    "minimax": "300 mg/2mL"
+   },
+   {
+    "id": "commons-med-med044",
+    "ours": "80",
+    "minimax": "50"
+   }
+  ]
+ },
+ "synth1_text_to_image": {
+  "n": 10,
+  "text_rendered_correctly": 0,
+  "minimax_reads_intended_expiry": 1,
+  "minimax_reads_intended_name": 2
+ },
+ "api_calls": {
+  "/v1/chat/completions MiniMax-M3.1-Flash fail:400/None": 1,
+  "/v1/chat/completions MiniMax-M3.1-Flash fail:401/None": 1,
+  "/v1/chat/completions MiniMax-M3.1-Flash fail:429/None": 7,
+  "/v1/chat/completions MiniMax-M3.1-Flash ok": 687,
+  "/v1/chat/completions MiniMax-M4 ok": 11,
+  "/v1/image_generation image-01 fail:200/1002": 16,
+  "/v1/image_generation image-01 ok": 72
+ },
+ "tokens": {
+  "MiniMax-M3.1-Flash in": 1201373,
+  "MiniMax-M3.1-Flash out": 327894,
+  "MiniMax-M4 in": 18091,
+  "MiniMax-M4 out": 15863,
+  "image-01 in": 0,
+  "image-01 out": 0
+ },
+ "payg_equivalent_cny": 4.72,
+ "quota_snapshots": [
+  {
+   "t": "2026-12-08T00:33:24+0800",
+   "note": "after 10 image-01 + 1 chat test",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 39,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:35:28+0800",
+   "note": "before synth2 batch",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 35,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:37:12+0800",
+   "note": "after ~40 image-01 + 2 vision",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 30,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:38:56+0800",
+   "note": "idle check 1",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 30,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:40:57+0800",
+   "note": "idle check 2",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 30,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:41:59+0800",
+   "note": "after 10 more image-01 (mm2-023..032)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 28,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:42:12+0800",
+   "note": "after 10 M4 vision (off)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 28,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:42:20+0800",
+   "note": "pre vision test",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 28,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:43:32+0800",
+   "note": "after 10 M4 vision (off)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 99,
+     "current_weekly_remaining_percent": 27,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:45:46+0800",
+   "note": "after 20 Flash vision (off)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 97,
+     "current_weekly_remaining_percent": 27,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:49:26+0800",
+   "note": "after 80 Flash vision total (off)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 92,
+     "current_weekly_remaining_percent": 26,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T00:57:35+0800",
+   "note": "after bg gen 50 total (all image-01 calls so far)",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 92,
+     "current_weekly_remaining_percent": 22,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:00:30+0800",
+   "note": "label synth2 MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 90,
+     "current_weekly_remaining_percent": 22,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:08:40+0800",
+   "note": "after 429 token plan rate limit",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 90,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:12:30+0800",
+   "note": "label synth2 MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 88,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:30:58+0800",
+   "note": "",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 87,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:33:07+0800",
+   "note": "label synth2 MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 86,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:35:12+0800",
+   "note": "",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 85,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:36:29+0800",
+   "note": "",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 85,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:37:12+0800",
+   "note": "label med MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 84,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:40:00+0800",
+   "note": "label med MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 83,
+     "current_weekly_remaining_percent": 21,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  },
+  {
+   "t": "2026-12-08T01:47:05+0800",
+   "note": "label off MiniMax-M3.1-Flash",
+   "remains": [
+    {
+     "model_name": "general",
+     "current_interval_remaining_percent": 80,
+     "current_weekly_remaining_percent": 20,
+     "current_interval_usage_count": 0,
+     "current_weekly_usage_count": 0
+    }
+   ]
+  }
+ ]
+}

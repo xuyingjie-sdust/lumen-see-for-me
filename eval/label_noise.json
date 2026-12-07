@@ -1,0 +1,387 @@
+{
+ "method": "Seeded random sample (seed 7) of 60 OFF ingredient-panel records; the 37 whose images had downloaded at review time were read by eye at full resolution. Compared on the four default allergens (peanut, milk, egg, gluten) only.",
+ "rows": [
+  {
+   "id": "off-ingredients-en-00660563",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6906907417344",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-5060176180161",
+   "script": "en",
+   "off_default4": [
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6926892539043",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": "酪蛋白酸钠 (caseinate) not tagged"
+  },
+  {
+   "id": "off-ingredients-zh-6921311105014",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6976005190463",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": "酪蛋白酸钠 not tagged"
+  },
+  {
+   "id": "off-ingredients-en-00355094",
+   "script": "en",
+   "off_default4": [
+    "gluten",
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten",
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6974377662106",
+   "script": "zh",
+   "off_default4": [
+    "gluten"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten"
+   ],
+   "note": "traditional 小麥粉"
+  },
+  {
+   "id": "off-ingredients-zh-0766630910057",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6917878039404",
+   "script": "zh",
+   "off_default4": [
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-8888056603961",
+   "script": "zh",
+   "off_default4": [
+    "gluten"
+   ],
+   "verdict": "unverifiable",
+   "visible_default4": null,
+   "note": "text cut off"
+  },
+  {
+   "id": "off-ingredients-en-4088600213095",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": "may contain milk/gluten (traces not tagged)"
+  },
+  {
+   "id": "off-ingredients-en-0850044112104",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-4710105038643",
+   "script": "zh",
+   "off_default4": [
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-5412956213413",
+   "script": "en",
+   "off_default4": [
+    "egg",
+    "gluten",
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "egg",
+    "gluten",
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-1490274741355",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-4088600047096",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": null,
+   "note": "image is a front panel, no ingredient list visible"
+  },
+  {
+   "id": "off-ingredients-zh-6937451811531",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-4891525022259",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "egg",
+    "gluten",
+    "milk"
+   ],
+   "note": "wheat flour, egg, whole milk powder visible; only soy tagged"
+  },
+  {
+   "id": "off-ingredients-en-0044000060503",
+   "script": "en",
+   "off_default4": [
+    "gluten"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-9153758906108",
+   "script": "zh",
+   "off_default4": [
+    "gluten",
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten",
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-0037466082523",
+   "script": "en",
+   "off_default4": [
+    "gluten",
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten",
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6970594388881",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "unverifiable",
+   "visible_default4": null,
+   "note": "text too small"
+  },
+  {
+   "id": "off-ingredients-en-4088600066837",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6926892575003",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6900731805711",
+   "script": "zh",
+   "off_default4": [
+    "gluten",
+    "milk"
+   ],
+   "verdict": "disagree",
+   "visible_default4": [
+    "egg",
+    "gluten",
+    "milk"
+   ],
+   "note": "全蛋液 and 致敏原 line list egg; egg not tagged"
+  },
+  {
+   "id": "off-ingredients-en-5012121006736",
+   "script": "en",
+   "off_default4": [
+    "gluten"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "gluten"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-7897291110951",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": "Portuguese text stored as en"
+  },
+  {
+   "id": "off-ingredients-zh-6917878044729",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": "酪蛋白酸钠 not tagged"
+  },
+  {
+   "id": "off-ingredients-zh-6941704411027",
+   "script": "zh",
+   "off_default4": [
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-7613038719597",
+   "script": "en",
+   "off_default4": [
+    "gluten"
+   ],
+   "verdict": "disagree",
+   "visible_default4": [],
+   "note": "Hungarian front panel says gluten-free and soy-free; tagged gluten+soy"
+  },
+  {
+   "id": "off-ingredients-zh-6914973604223",
+   "script": "zh",
+   "off_default4": [
+    "milk"
+   ],
+   "verdict": "agree",
+   "visible_default4": [
+    "milk"
+   ],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6911988009852",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "egg",
+    "gluten",
+    "peanut"
+   ],
+   "note": "小麦粉, 鸡蛋, 花生酱 visible; only sesame tagged"
+  },
+  {
+   "id": "off-ingredients-zh-6971496208888",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-en-0628176007007",
+   "script": "en",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-4712966540020",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "agree",
+   "visible_default4": [],
+   "note": ""
+  },
+  {
+   "id": "off-ingredients-zh-6923775942327",
+   "script": "zh",
+   "off_default4": [],
+   "verdict": "disagree",
+   "visible_default4": [
+    "egg",
+    "gluten"
+   ],
+   "note": "小麦粉, 蛋黄 visible; only shellfish tagged"
+  }
+ ]
+}
