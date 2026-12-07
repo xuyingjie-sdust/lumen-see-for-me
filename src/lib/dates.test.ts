@@ -53,10 +53,10 @@ describe('prices and dosages', () => {
   it('reads yuan prices and yen signs', () => {
     const text = ['美式咖啡 18元', '拿铁 22元', '花生摩卡 26元', '热牛奶 ¥16'].join('\n');
     expect(extractPrices(text)).toEqual([
-      { name: '美式咖啡', amount: 18, raw: '美式咖啡 18元' },
-      { name: '拿铁', amount: 22, raw: '拿铁 22元' },
-      { name: '花生摩卡', amount: 26, raw: '花生摩卡 26元' },
-      { name: '热牛奶', amount: 16, raw: '热牛奶 ¥16' },
+      { name: '美式咖啡', amount: 18, raw: '美式咖啡 18元', currency: 'CNY' },
+      { name: '拿铁', amount: 22, raw: '拿铁 22元', currency: 'CNY' },
+      { name: '花生摩卡', amount: 26, raw: '花生摩卡 26元', currency: 'CNY' },
+      { name: '热牛奶', amount: 16, raw: '热牛奶 ¥16', currency: 'CNY' },
     ]);
   });
 

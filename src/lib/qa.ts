@@ -1,3 +1,4 @@
+import { priceText } from './extract';
 import type { ReadResult } from './analyze';
 import { formatDate } from './dates';
 
@@ -117,8 +118,8 @@ export function answerQuestion(result: ReadResult, question: string): Answer {
 
   if (/多少钱|价格|多钱|price|cost|how much/i.test(q)) {
     if (result.prices.length === 0) return both('没有读到价格。', 'I did not read any prices.', true);
-    const zh = result.prices.map((price) => `${price.name}${price.amount}元`).join('，');
-    const en = result.prices.map((price) => `${price.name} ${price.amount} yuan`).join(', ');
+    const zh = result.prices.map((price) => `${price.name}${priceText(price, 'zh')}`).join('，');
+    const en = result.prices.map((price) => `${price.name} ${priceText(price, 'en')}`).join(', ');
     return both(`读到的价格是：${zh}。`, `Prices I read: ${en}.`, true);
   }
 

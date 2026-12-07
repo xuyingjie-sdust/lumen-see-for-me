@@ -1,20 +1,48 @@
-export type Price = { name: string; amount: number; raw: string };
+export type Currency = 'CNY' | 'USD' | 'EUR' | 'GBP' | null;
+export type Price = { name: string; amount: number; raw: string; currency: Currency };
 
+const SYMBOL: Record<string, Currency> = { '¥': 'CNY', '￥': 'CNY', 元: 'CNY', $: 'USD', '€': 'EUR', '£': 'GBP' };
+const PANEL = /ingredients?|nutrition|energy|kcal|\bkj\b|protein|zutaten|nrv|per\s?100|每\s?100|配料|营养|能量/i;
+
+function cleanName(raw: string): string {
+  return raw.replace(/[\s:：\-—|.·…_]+$/g, '').trim();
+}
+
+/** Menu prices: 18元, ¥16, $8.99, €12.50, 12,50 €, £4, and a trailing 12.50 column on a menu line. */
 export function extractPrices(text: string): Price[] {
   const prices: Price[] = [];
+  const panel = PANEL.test(text);
   for (const line of text.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    const yuan = /^(.*?)(\d+(?:\.\d{1,2})?)\s*元\s*$/.exec(trimmed);
-    const symbol = /^(.*?)[¥￥]\s*(\d+(?:\.\d{1,2})?)\s*$/.exec(trimmed);
-    const match = yuan ?? symbol;
-    if (!match) continue;
-    const name = match[1].replace(/[\s:：\-—|]+$/g, '').trim();
-    const amount = Number(match[2]);
-    if (!name || !Number.isFinite(amount)) continue;
-    prices.push({ name, amount, raw: trimmed });
+    let name = '';
+    let amountRaw = '';
+    let currency: Currency = null;
+    let m: RegExpExecArray | null;
+    if ((m = /^(.*?)(\d+(?:\.\d{1,2})?)\s*元\s*$/.exec(trimmed))) [name, amountRaw, currency] = [m[1], m[2], 'CNY'];
+    else if ((m = /^(.*?)([¥￥$€£])\s*(\d+(?:[.,]\d{1,2})?)\s*$/.exec(trimmed))) [name, amountRaw, currency] = [m[1], m[3], SYMBOL[m[2]]];
+    else if ((m = /^(.*?)(\d+(?:[.,]\d{1,2})?)\s*([$€£])\s*$/.exec(trimmed))) [name, amountRaw, currency] = [m[1], m[2], SYMBOL[m[3]]];
+    else if (!panel && (m = /^(.*?[A-Za-z一-龥].*?)[\s.·…_-]+(\d{1,3}[.,]\d{2})\s*$/.exec(trimmed))) {
+      // a decimal price column on a menu line; never on an ingredient or nutrition panel
+      if (/%|\d\s*(?:g|mg|ml|kcal|kj)\b/i.test(m[1])) continue;
+      [name, amountRaw, currency] = [m[1], m[2], null];
+    } else continue;
+    name = cleanName(name);
+    const amount = Number(amountRaw.replace(',', '.'));
+    if (!name || !/[A-Za-z一-龥]{1}/.test(name) || !Number.isFinite(amount)) continue;
+    prices.push({ name, amount, raw: trimmed, currency });
   }
   return prices;
+}
+
+export function priceText(price: Price, lang: 'zh' | 'en'): string {
+  const amount = Number.isInteger(price.amount) ? String(price.amount) : price.amount.toFixed(2);
+  if (lang === 'zh') {
+    const unit = { CNY: '元', USD: '美元', EUR: '欧元', GBP: '英镑' }[price.currency ?? 'CNY'];
+    return price.currency ? `${amount}${unit}` : amount;
+  }
+  const word = { CNY: 'yuan', USD: 'dollars', EUR: 'euros', GBP: 'pounds' }[price.currency ?? 'CNY'];
+  return price.currency ? `${amount} ${word}` : amount;
 }
 
 const STRENGTH_RE =

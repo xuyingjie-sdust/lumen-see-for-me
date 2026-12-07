@@ -15,13 +15,14 @@ import {
   type ShelfLife,
 } from './dates';
 import { ingredientOverlap, medicinesMentioned } from './compare';
-import { levenshtein } from './fuzzy';
+import { levenshtein, normalizeToken } from './fuzzy';
 import { foldTraditional } from './traditional';
 import {
   extractDosages,
   extractHazards,
   extractPrices,
   extractStrengths,
+  priceText,
   hasMedicineCue,
   normalizeOcr,
   signalCount,
@@ -389,7 +390,10 @@ export function analyzeLabel(
   const prices = extractPrices(text);
   const dosages = extractDosages(text);
   const hazards = extractHazards(text);
-  const kind = classify(text, prices, matchIngredients(text).length > 0);
+  const compactText = normalizeToken(text);
+  // a drug name printed in full, not a fuzzy OCR near-miss
+  const knownDrug = matchIngredients(text).some((hit) => compactText.includes(normalizeToken(hit.via)));
+  const kind = classify(text, prices, knownDrug);
   const title = titleFrom(text);
   const paragraphs = paragraphsOf(text);
 
@@ -528,7 +532,7 @@ export function analyzeLabel(
       id: `price-${index}`,
       labelZh: '价格',
       labelEn: 'Price',
-      value: `${price.name} ${price.amount}元`,
+      value: `${price.name} ${priceText(price, 'zh')}`,
     });
   });
   if (kind === 'sign' || kind === 'letter') {
