@@ -23,6 +23,8 @@ function lumenServiceWorker(): Plugin {
       const assets = walk(dist).filter((file) => {
         if (file.endsWith('/sw.js')) return false;
         if (file.includes('transformers.web') || file.includes('asyncify') || file.includes('jsep')) return false;
+        // PP-OCR (21 MB) is fetched after the first photo and cached at runtime, not on install
+        if (file.includes('/models/ppocr/')) return false;
         return true;
       });
       const relative = assets.map((file) => (file.startsWith('/') ? file.slice(1) : file));
