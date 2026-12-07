@@ -1,75 +1,59 @@
-import { enqueueModel } from './modelQueue';
-
 /**
- * Second reader: PP-OCRv5 mobile (det + rec, Apache-2.0) through esearch-ocr (Apache-2.0) on
- * onnxruntime-web. About 21 MB, fetched only after the first photo is read, then cached by the
- * service worker. Reads dot-matrix and embossed stamps and Chinese print that Tesseract misses.
+ * Second reader: PP-OCRv5 mobile in a Web Worker (src/lib/ppocr.worker.ts). About 21 MB of models, fetched only
+ * after the first photo is read, then cached by the service worker. Reads dot-matrix and embossed stamps and
+ * Chinese print that Tesseract misses. Any failure (worker error, crash, timeout) returns '' and the page keeps
+ * the first answer; the worker is closed after a short idle time so its memory goes back to the phone.
  */
-type PpLine = { text: string };
-type PpResult = { columns: { parragraphs: { src: PpLine[] }[] }[] };
-type PpEngine = { ocr(image: ImageData): Promise<PpResult> };
+const TIMEOUT_MS = 45_000;
+const IDLE_MS = 30_000;
 
-const MAX_SIDE = 1600;
-let enginePromise: Promise<PpEngine | null> | null = null;
+let worker: Worker | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let nextId = 1;
 
-function publicUrl(path: string): string {
+function baseUrl(): string {
   const base = import.meta.env.BASE_URL;
-  const prefix = base.endsWith('/') ? base : `${base}/`;
-  return new URL(`${prefix}${path}`, window.location.href).href;
+  return new URL(base.endsWith('/') ? base : `${base}/`, window.location.href).href;
 }
 
-export function ppText(result: PpResult): string {
-  return result.columns.flatMap((column) => column.parragraphs.flatMap((paragraph) => paragraph.src.map((line) => line.text))).join('\n');
+function closeWorker() {
+  worker?.terminate();
+  worker = null;
 }
 
-function loadEngine(): Promise<PpEngine | null> {
-  if (!enginePromise) {
-    enginePromise = enqueueModel(async () => {
-      const [ocr, ort] = await Promise.all([import('esearch-ocr'), import('onnxruntime-web')]);
-      ort.env.wasm.wasmPaths = publicUrl('ort/');
-      ort.env.wasm.numThreads = 1;
-      const [det, rec, dict] = await Promise.all([
-        fetch(publicUrl('models/ppocr/det.onnx')).then((r) => r.arrayBuffer()),
-        fetch(publicUrl('models/ppocr/rec.onnx')).then((r) => r.arrayBuffer()),
-        fetch(publicUrl('models/ppocr/dict.txt')).then((r) => r.text()),
-      ]);
-      const engine = await ocr.init({
-        ort: ort as never,
-        ortOption: { executionProviders: ['wasm'] },
-        det: { input: det },
-        rec: { input: rec, decodeDic: dict, optimize: { space: false } },
-      });
-      return engine as unknown as PpEngine;
-    }).catch(() => {
-      enginePromise = null;
-      return null;
-    });
-  }
-  return enginePromise;
+function getWorker(): Worker {
+  if (!worker) worker = new Worker(new URL('./ppocr.worker.ts', import.meta.url), { type: 'module' });
+  return worker;
 }
 
-async function toImageData(blob: Blob): Promise<ImageData> {
-  const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('no 2d context');
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-  return ctx.getImageData(0, 0, w, h);
-}
-
-/** Text from the second reader, or '' when it cannot load (old browser, no memory, offline before first cache). */
-export async function recognizeSecond(blob: Blob): Promise<string> {
-  try {
-    const engine = await loadEngine();
-    if (!engine) return '';
-    return ppText(await engine.ocr(await toImageData(blob)));
-  } catch {
-    return '';
-  }
+/** Text from the second reader, or '' when it cannot load or fails (old browser, no memory, offline before first cache). */
+export function recognizeSecond(blob: Blob): Promise<string> {
+  clearTimeout(idleTimer);
+  return new Promise<string>((resolve) => {
+    let w: Worker;
+    try {
+      w = getWorker();
+    } catch {
+      resolve('');
+      return;
+    }
+    const id = nextId++;
+    const finish = (text: string, broken: boolean) => {
+      clearTimeout(timer);
+      w.removeEventListener('message', onMessage);
+      w.removeEventListener('error', onError);
+      if (broken) closeWorker();
+      else idleTimer = setTimeout(closeWorker, IDLE_MS);
+      resolve(text);
+    };
+    const onMessage = (event: MessageEvent<{ id: number; text?: string; error?: string }>) => {
+      if (event.data.id !== id) return;
+      finish(event.data.text ?? '', Boolean(event.data.error));
+    };
+    const onError = () => finish('', true);
+    const timer = setTimeout(() => finish('', true), TIMEOUT_MS);
+    w.addEventListener('message', onMessage);
+    w.addEventListener('error', onError);
+    w.postMessage({ id, blob, base: baseUrl() });
+  });
 }

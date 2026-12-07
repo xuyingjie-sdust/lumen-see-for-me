@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeLabel } from './analyze';
 import { joinPasses } from './ocrPasses';
-import { ppText } from './ppocr';
 import { secondReadUpdate, wantsSecondRead } from './secondRead';
 
 const TODAY = { year: 2026, month: 12, day: 7 };
@@ -33,11 +32,6 @@ describe('second reader follow-up', () => {
     expect(secondReadUpdate(read(first), read(joinPasses(first, '绿豆糕\n保质期至：2027.01.10')), 'zh')).toBeNull();
   });
 
-  it('flattens esearch-ocr columns into lines', () => {
-    expect(ppText({ columns: [{ parragraphs: [{ src: [{ text: '有效期至' }, { text: '2027.08' }] }] }, { parragraphs: [{ src: [{ text: 'EXP' }] }] }] })).toBe(
-      '有效期至\n2027.08\nEXP',
-    );
-  });
 });
 
 describe('wantsSecondRead', () => {
