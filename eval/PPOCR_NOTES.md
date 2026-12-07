@@ -26,3 +26,7 @@ Started 8 Dec 03:12 HKT. Each step commits and pushes.
 - 03:50 models committed on ppocr-ship (public/models/ppocr det/rec/dict + NOTICE + Apache text; root NOTICE). Smoke: `npx vite preview --port 47298 --strictPort` then `node scripts/ppocr-smoke.mjs http://127.0.0.1:47298/ 0` (prints secondRead chars). First smoke: models fetched 200, but the tab died while the box was full of eval shards; rerun when shards are done and check renderer memory (an OOM kill showed a 6 GB Chrome renderer).
 - mm (n=324): v2 vs tess+ppv5 gated: allergens 219→250 of 252, expiry exact 265→309, confident wrong 6→0, false expired 2→0, alert when due 183→214 of 229.
 - main shards: use runshard2.sh (fresh process per 40 images): `cd /tmp/eso && TAG=_sN nohup /workspace/lumen-fixes/runshard2.sh main v5 N 6 &`.
+- 04:00 report.py/plot.py now render 3 columns: pipeline (before) / v2 (rules fixes) / tessppv5 (+PP-OCR, gated); CER rows in col 3 use `ppv5` (PP text alone). Remaining: finish main shards (~1714/2221 at 04:00), then:
+  `node eval/run.mjs --set main --variant tesspp --pp ppv5 --base v2 --gate --tag tessppv5 --workers 1; node eval/run.mjs --set main --variant ppocr --pp ppv5 --tag ppv5 --workers 1`
+  then `node eval/score.mjs && python3 eval/report.py && python3 eval/plot.py && python3 eval/build_results.py`, edit RESULTS.template.md prose / README / docs/devpost.md, smoke test, merge ppocr-ship → main, deploy gh-pages.
+  Optional: hard degraded half (240) has no PP raw yet (shards were STAMPS-only).
