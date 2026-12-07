@@ -26,6 +26,7 @@ type Props = {
   sceneStatus: string;
   speaking: boolean;
   listening: boolean;
+  screenReader: boolean;
   mic: boolean;
   compareText: string | null;
   slotA: string | null;
@@ -168,14 +169,14 @@ export function ResultPanel(props: Props) {
               <button type="submit" className="btn">
                 {t(lang, 'askSubmit')}
               </button>
-              <button type="button" className="btn" onClick={props.onVoice} disabled={!props.mic}>
+              <button type="button" className="btn" id="voice-follow" onClick={props.onVoice} disabled={!props.mic}>
                 {props.listening ? t(lang, 'listening') : t(lang, 'voice')}
               </button>
             </div>
             {!props.mic && <p className="fine">{t(lang, 'noMic')}</p>}
           </form>
           {props.answer && (
-            <div className="answer" aria-live="polite">
+            <div className="answer" aria-live={props.screenReader ? 'off' : 'polite'}>
               <p>{props.answer}</p>
               {props.answerSource && <p className="fine">{props.answerSource}</p>}
             </div>

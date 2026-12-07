@@ -38,8 +38,8 @@ describe('sample images through OCR', () => {
     expect(result.kind).toBe('medicine');
     expect(result.expiry).toMatchObject({ status: 'soon', days: 3, source: 'explicit' });
     expect(result.speechZh.startsWith('安全提醒')).toBe(true);
-    expect(result.speechZh.indexOf('7天内')).toBeLessThan(result.speechZh.indexOf('不是用药建议'));
-    expect(result.speechZh).toContain('安稳片');
+    expect(result.speechZh.indexOf('7天内')).toBeLessThan(result.speechZh.indexOf('安稳片'));
+    expect(result.speechZh).toContain('请遵医嘱');
   });
 
   it('computes an expired snack and matches peanut plus milk', async () => {

@@ -1,3 +1,4 @@
+import { enqueueModel } from './modelQueue';
 import { createWorker, PSM, type LoggerMessage, type Worker } from 'tesseract.js';
 import type { Lang } from '../i18n';
 
@@ -12,7 +13,8 @@ function absolutePublic(path: string): string {
 
 export function getOcrWorker(): Promise<Worker> {
   if (!workerPromise) {
-    workerPromise = createWorker('chi_sim+eng', 1, {
+    workerPromise = enqueueModel(() =>
+      createWorker('chi_sim+eng', 1, {
       workerPath: absolutePublic('tesseract/worker.min.js'),
       corePath: absolutePublic('tesseract'),
       langPath: absolutePublic('tessdata'),
@@ -30,7 +32,8 @@ export function getOcrWorker(): Promise<Worker> {
       .catch((error: unknown) => {
         workerPromise = null;
         throw error;
-      });
+      }),
+    );
   }
   return workerPromise;
 }

@@ -1,5 +1,7 @@
 import { decodeYoloDetections, letterbox, type YoloTensor } from './yoloDecode.js';
 import type { Box } from './guidance.js';
+import { enqueueModel } from '../lib/modelQueue';
+import { reportDownload } from '../lib/downloadProgress';
 
 const MODEL = 'yolov8n.onnx';
 const INPUT = 640;
@@ -24,9 +26,33 @@ function wasmDir(): string {
 
 export function loadYolo(): Promise<YoloRunner | null> {
   if (!loading) {
-    loading = createRunner().catch(() => null);
+    loading = enqueueModel(() => createRunner()).catch(() => null);
   }
   return loading;
+}
+
+async function fetchModel(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error('model');
+  const total = Number(response.headers.get('content-length') || 0);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.byteLength;
+    if (total > 0) reportDownload(got / total);
+  }
+  reportDownload(1);
+  const buffer = new Uint8Array(got);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return buffer.buffer;
 }
 
 async function createRunner(): Promise<YoloRunner | null> {
@@ -34,12 +60,13 @@ async function createRunner(): Promise<YoloRunner | null> {
   ort.env.wasm.wasmPaths = wasmDir();
   ort.env.wasm.numThreads = 1;
   const providers: Array<'webgpu' | 'wasm'> = typeof navigator !== 'undefined' && 'gpu' in navigator ? ['webgpu', 'wasm'] : ['wasm'];
+  const bytes = await fetchModel(modelUrl());
   let session: Awaited<ReturnType<typeof ort.InferenceSession.create>> | null = null;
   try {
-    session = await ort.InferenceSession.create(modelUrl(), { executionProviders: providers });
+    session = await ort.InferenceSession.create(bytes, { executionProviders: providers });
   } catch {
     try {
-      session = await ort.InferenceSession.create(modelUrl(), { executionProviders: ['wasm'] });
+      session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
     } catch {
       return null;
     }

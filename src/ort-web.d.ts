@@ -10,6 +10,6 @@ declare module 'onnxruntime-web' {
     run(feeds: Record<string, Tensor>): Promise<Record<string, OrtTensor>>;
   };
   export const InferenceSession: {
-    create(url: string, options: { executionProviders: string[] }): Promise<OrtSession>;
+    create(url: string | ArrayBuffer, options: { executionProviders: string[] }): Promise<OrtSession>;
   };
 }

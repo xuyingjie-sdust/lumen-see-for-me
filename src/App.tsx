@@ -5,12 +5,16 @@ import { t, type Lang } from './i18n.ts';
 import { DEFAULT_ALLERGIES } from './lib/allergens.ts';
 import { analyzeLabel, type ReadResult } from './lib/analyze.ts';
 import { todayCivil } from './lib/dates.ts';
-import { buzz } from './lib/haptics.ts';
+import { buzz as vibrateNow } from './lib/haptics.ts';
+import { setDownloadProgress } from './lib/downloadProgress.ts';
+import { currentMemoryTier, hapticsAllowed, type MemoryMode } from './lib/memory.ts';
+import { livePoliteness, wantsFullDisclaimer } from './lib/a11y.ts';
+import { classifyPress, nextMilestones } from './lib/press.ts';
 import { describeOcrProgress, progressValue, recognizeImage } from './lib/ocr.ts';
 import { answerQuestion } from './lib/qa.ts';
 import { askChrome, askEndpoint, type EndpointSettings } from './lib/remote.ts';
 import { SAMPLES, sampleUrl, type Sample } from './lib/samples.ts';
-import { describeScene } from './lib/scene.ts';
+import { describeScene, releaseVisionSessions } from './lib/scene.ts';
 import { startFramingGuide } from './framing/session.ts';
 import { compareMedicines, type CompareSide } from './lib/compare.ts';
 import { loadProfile, saveProfile } from './lib/profile.ts';
@@ -53,6 +57,16 @@ export default function App() {
   const [allergies, setAllergies] = useState<string[]>(() => readStored('lumen.allergies', DEFAULT_ALLERGIES, isStringArray));
   const [medicines, setMedicines] = useState<string[]>([]);
   const [vibrate, setVibrate] = useState(() => localStorage.getItem('lumen.vibrate') !== 'off');
+  const [screenReader, setScreenReader] = useState(() => localStorage.getItem('lumen.screenReader') === '1');
+  const [memoryMode, setMemoryMode] = useState<MemoryMode>(() => {
+    const saved = localStorage.getItem('lumen.memoryMode');
+    return saved === 'low' || saved === 'full' ? saved : 'auto';
+  });
+  const [reducedMotion, setReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const [liveText, setLiveText] = useState('');
+  const [modelPct, setModelPct] = useState<number | null>(null);
   const [endpoint, setEndpoint] = useState<EndpointSettings>(() => readStored('lumen.endpoint', EMPTY_ENDPOINT, isEndpoint));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -86,12 +100,23 @@ export default function App() {
   const streamRef = useRef<MediaStream | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const listenRef = useRef<{ stop: () => void } | null>(null);
+  const liveRef = useRef<HTMLDivElement>(null);
   const blobRef = useRef<Blob | null>(null);
+  const heardRef = useRef(localStorage.getItem('lumen.heardDisclaimer') === '1');
+  const sayRef = useRef<(text: string) => void>(() => {});
 
   const result = useMemo<ReadResult | null>(() => {
     if (!ocrText) return null;
     return analyzeLabel(ocrText, { today: todayCivil(), allergies, medicines });
   }, [ocrText, allergies, medicines]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => setReducedMotion(media.matches);
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
@@ -115,23 +140,61 @@ export default function App() {
       setAllergies(profile.allergies);
       setMedicines(profile.medicines);
     });
+    const seen = new Set<number>();
+    setDownloadProgress((ratio) => {
+      setModelPct(Math.round(Math.max(0, Math.min(1, ratio)) * 100));
+      const marks = nextMilestones(ratio, seen);
+      marks.forEach((mark) => seen.add(mark));
+      if (marks.length) {
+        const mark = marks[marks.length - 1];
+        say(lang === 'zh' ? `已下载百分之${mark}` : `${mark} percent`);
+      }
+    });
+    if (currentMemoryTier() === 'low' && localStorage.getItem('lumen.lowAnnounced') !== '1') {
+      localStorage.setItem('lumen.lowAnnounced', '1');
+      say(lang === 'zh' ? '已切换到省内存模式' : 'Low-memory mode');
+    }
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('beforeinstallprompt', onInstall);
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      setDownloadProgress(() => {});
     };
   }, []);
 
+  function pulse(kind: 'tap' | 'ready' | 'alert' | 'error') {
+    vibrateNow(kind, hapticsAllowed(vibrate, reducedMotion));
+  }
+
   function say(text: string) {
+    if (screenReader) {
+      stopSpeaking();
+      setSpeaking(false);
+      setLiveText(text);
+      requestAnimationFrame(() => liveRef.current?.focus());
+      return;
+    }
+    setLiveText('');
     stopSpeaking();
     const started = speakText(text, lang, () => setSpeaking(false));
     setSpeaking(started);
   }
 
   function speechOf(read: ReadResult): string {
-    return lang === 'zh' ? read.speechZh : read.speechEn;
+    const full = wantsFullDisclaimer(
+      heardRef.current,
+      read.alerts.map((alert) => alert.id),
+    );
+    if (!heardRef.current) {
+      heardRef.current = true;
+      localStorage.setItem('lumen.heardDisclaimer', '1');
+    }
+    if (lang === 'zh') return full ? read.speechFullZh : read.speechZh;
+    return full ? read.speechFullEn : read.speechEn;
   }
+
+  sayRef.current = say;
 
   function remember(nextBlob: Blob, url: string, alt: string) {
     setImageUrl((prev) => {
@@ -153,7 +216,7 @@ export default function App() {
     setOcrText('');
     setProgressLabel(lang === 'zh' ? '正在准备' : 'Getting ready');
     setProgressPct(3);
-    buzz('tap', vibrate);
+    pulse('tap');
     try {
       const text = await recognizeImage(nextBlob, (message) => {
         setProgressLabel(describeOcrProgress(message, lang));
@@ -162,13 +225,12 @@ export default function App() {
       setOcrText(text);
       const read = analyzeLabel(text, { today: todayCivil(), allergies, medicines });
       setBusy(false);
-      buzz(read.alerts.length ? 'alert' : read.couldNotRead ? 'error' : 'ready', vibrate);
+      pulse(read.alerts.length ? 'alert' : read.couldNotRead ? 'error' : 'ready');
       say(speechOf(read));
-      requestAnimationFrame(() => headingRef.current?.focus());
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : String(caught));
-      buzz('error', vibrate);
+      pulse('error');
     }
   }
 
@@ -237,9 +299,7 @@ export default function App() {
       lang,
       onGuidance: (_guidance, hint) => setGuideHint(hint),
       onHint: (hint) => {
-        stopSpeaking();
-        const started = speakText(hint, lang, () => setSpeaking(false));
-        setSpeaking(started);
+        sayRef.current(hint);
       },
       onStable: () => {
         shoot();
@@ -264,6 +324,8 @@ export default function App() {
       if (event.key === 'Escape') {
         stopSpeaking();
         setSpeaking(false);
+        listenRef.current?.stop();
+        setListening(false);
         return;
       }
       if (event.key !== ' ' && event.code !== 'Space') return;
@@ -271,11 +333,70 @@ export default function App() {
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || target?.isContentEditable) return;
       event.preventDefault();
+      if (result || listening) {
+        stopSpeaking();
+        setSpeaking(false);
+        if (canListen() && !listening) startVoice();
+        return;
+      }
       primary();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => {
+    if (!result && !listening) return;
+    let downAt = 0;
+    let active = false;
+    const down = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('dialog, input, textarea, select, a')) return;
+      downAt = Date.now();
+      active = true;
+    };
+    const up = (event: PointerEvent) => {
+      if (!active) return;
+      active = false;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('dialog, input, textarea, select, a')) return;
+      const swallow = (click: Event) => {
+        if (click.target !== target) return;
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      window.addEventListener('click', swallow, true);
+      window.setTimeout(() => window.removeEventListener('click', swallow, true), 500);
+      const action = classifyPress(Date.now() - downAt);
+      if (action === 'retake') {
+        fileRef.current?.click();
+        return;
+      }
+      stopSpeaking();
+      setSpeaking(false);
+      if (canListen()) startVoice();
+    };
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    return () => {
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+    };
+  });
+
+  useEffect(() => {
+    if (settingsOpen) return;
+    const target = screenReader && liveText
+      ? liveRef.current
+      : listening
+        ? document.getElementById('voice-follow')
+        : cameraOn
+          ? videoRef.current
+          : result
+            ? headingRef.current
+            : null;
+    target?.focus();
+  }, [settingsOpen, screenReader, liveText, listening, cameraOn, result]);
 
   async function ask(text: string) {
     const trimmed = text.trim();
@@ -361,7 +482,7 @@ export default function App() {
     void saveProfile({ allergies: next, medicines });
     if (ocrText) {
       const read = analyzeLabel(ocrText, { today: todayCivil(), allergies: next, medicines });
-      buzz(read.alerts.length ? 'alert' : 'ready', vibrate);
+      pulse(read.alerts.length ? 'alert' : 'ready');
       say(speechOf(read));
     }
   }
@@ -371,7 +492,7 @@ export default function App() {
     void saveProfile({ allergies, medicines: next });
     if (ocrText) {
       const read = analyzeLabel(ocrText, { today: todayCivil(), allergies, medicines: next });
-      buzz(read.alerts.length ? 'alert' : 'ready', vibrate);
+      pulse(read.alerts.length ? 'alert' : 'ready');
       say(speechOf(read));
     }
   }
@@ -408,6 +529,20 @@ export default function App() {
         <header className="mast">
           <p className="brand">{t(lang, 'brand')}</p>
           <h1>{t(lang, 'headline')}</h1>
+          {currentMemoryTier() === 'low' && <p id="memory-mode">省内存</p>}
+          {modelPct !== null && (
+            <div
+              id="model-progress"
+              className="track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={modelPct}
+              aria-valuetext={`${modelPct}%`}
+            >
+              <span style={{ width: `${modelPct}%` }} />
+            </div>
+          )}
           {!online && <p className="fine">{t(lang, 'offline')}</p>}
           {!canSpeak() && <p className="fine">{t(lang, 'noSpeech')}</p>}
           <div className="toolbar">
@@ -475,7 +610,7 @@ export default function App() {
             {cameraError && <p className="camera-note">{cameraError}</p>}
             {cameraOn && (
               <div className="preview">
-                <video ref={videoRef} muted playsInline aria-label={t(lang, 'camera')} />
+                <video ref={videoRef} tabIndex={-1} muted playsInline aria-label={t(lang, 'camera')} />
                 {guideHint && (
                   <p className="guide" role="status">
                     {guideHint}
@@ -522,6 +657,7 @@ export default function App() {
             sceneStatus={sceneStatus}
             speaking={speaking}
             listening={listening}
+            screenReader={screenReader}
             mic={canListen()}
             onQuestion={setQuestion}
             onAsk={(text) => void ask(text)}
@@ -543,8 +679,15 @@ export default function App() {
           <p>{t(lang, 'privacy')}</p>
         </footer>
       </div>
-      <div className="sr-only" aria-live="polite">
-        {busy ? progressLabel : ''}
+      <div
+        id="live-out"
+        ref={liveRef}
+        tabIndex={-1}
+        aria-live={livePoliteness(screenReader)}
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {screenReader ? liveText : busy ? progressLabel : ''}
       </div>
       <SettingsDialog
         open={settingsOpen}
@@ -556,6 +699,20 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onAllergies={updateAllergies}
         onMedicines={updateMedicines}
+        screenReader={screenReader}
+        onScreenReader={(value) => {
+          setScreenReader(value);
+          localStorage.setItem('lumen.screenReader', value ? '1' : '0');
+        }}
+        memoryMode={memoryMode}
+        onMemoryMode={(value) => {
+          setMemoryMode(value);
+          localStorage.setItem('lumen.memoryMode', value);
+          if (value === 'low') {
+            releaseVisionSessions();
+            say(lang === 'zh' ? '已切换到省内存模式' : 'Low-memory mode');
+          }
+        }}
         onVibrate={(value) => {
           setVibrate(value);
           localStorage.setItem('lumen.vibrate', value ? 'on' : 'off');

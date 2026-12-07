@@ -1,4 +1,5 @@
-import { findAllergens, type AllergenHit } from './allergens';
+import { ALLERGENS, findAllergens, type AllergenHit } from './allergens';
+import { allergenIdsFromIngredients } from './ingredients';
 import {
   applyShelfLife,
   daysBetween,
@@ -12,7 +13,7 @@ import {
   type ExpiryStatus,
   type ShelfLife,
 } from './dates';
-import { medicinesMentioned } from './compare';
+import { ingredientOverlap, medicinesMentioned } from './compare';
 import {
   extractDosages,
   extractHazards,
@@ -65,17 +66,9 @@ export type ReadResult = {
   paragraphs: string[];
   speechZh: string;
   speechEn: string;
+  speechFullZh: string;
+  speechFullEn: string;
   normalizedText: string;
-};
-
-const KIND_LABEL: Record<DocKind, { zh: string; en: string }> = {
-  medicine: { zh: '药盒或保健品标签', en: 'a medicine or supplement label' },
-  nutrition: { zh: '食品配料表', en: 'a food ingredient label' },
-  menu: { zh: '菜单', en: 'a menu' },
-  sign: { zh: '告示或站牌', en: 'a sign' },
-  letter: { zh: '一封信或通知', en: 'a letter or notice' },
-  product: { zh: '商品标签', en: 'a product label' },
-  unknown: { zh: '一张图片里的文字', en: 'text in a picture' },
 };
 
 const EXPIRY_LABEL =
@@ -254,6 +247,8 @@ function unreadable(): ReadResult {
     paragraphs: [],
     speechZh,
     speechEn,
+    speechFullZh: speechZh,
+    speechFullEn: speechEn,
     normalizedText: '',
   };
 }
@@ -323,6 +318,14 @@ export function analyzeLabel(
   const loose = findDates(text).filter((date) => !used.some((item) => sameDate(item, date)));
 
   const presentAllergens = findAllergens(text);
+  const seenAllergens = new Set(presentAllergens.map((hit) => hit.id));
+  for (const id of allergenIdsFromIngredients(text)) {
+    if (seenAllergens.has(id)) continue;
+    const item = ALLERGENS.find((allergen) => allergen.id === id);
+    if (!item) continue;
+    seenAllergens.add(id);
+    presentAllergens.push({ id, zh: item.zh, en: item.en, evidence: item.zh });
+  }
   const matchedAllergens = presentAllergens.filter((hit) => options.allergies.includes(hit.id));
   const prices = extractPrices(text);
   const dosages = extractDosages(text);
@@ -386,10 +389,23 @@ export function analyzeLabel(
       severity: 'critical',
       titleZh: '在用药',
       titleEn: 'Current medicine',
-      speechZh: `在用药${taking.join('、')}。咨询药师。`,
-      speechEn: `This matches medicine you listed: ${taking.join(', ')}. Ask a pharmacist.`,
+      speechZh: `在用药${taking.join('、')}。`,
+      speechEn: `Matches a medicine you listed: ${taking.join(', ')}.`,
     });
   }
+  const overlap = ingredientOverlap(text, title, options.medicines ?? []);
+  if (overlap.length) {
+    alerts.push({
+      id: 'same-ingredient',
+      severity: 'critical',
+      titleZh: '有效成分相同',
+      titleEn: 'Same ingredient',
+      speechZh: `有效成分相同。${overlap.join('、')}。`,
+      speechEn: `Same active ingredient. ${overlap.join(', ')}.`,
+    });
+  }
+  const rank = (id: string) => (id === 'expired' || id === 'soon' ? 0 : id === 'allergen' ? 1 : id === 'taking' ? 2 : id === 'same-ingredient' ? 3 : 4);
+  alerts.sort((a, b) => rank(a.id) - rank(b.id));
 
   const fields: Field[] = [];
   const push = (id: string, labelZh: string, labelEn: string, value: string | null) => {
@@ -425,8 +441,10 @@ export function analyzeLabel(
   }
 
   const disclaimer = kind === 'medicine';
-  const speechZh = buildSpeech('zh', { kind, title, alerts, fields, notes, disclaimer, expiry });
-  const speechEn = buildSpeech('en', { kind, title, alerts, fields, notes, disclaimer, expiry });
+  const speechZh = buildSpeech('zh', { kind, title, alerts, fields, notes, expiry, full: false });
+  const speechEn = buildSpeech('en', { kind, title, alerts, fields, notes, expiry, full: false });
+  const speechFullZh = buildSpeech('zh', { kind, title, alerts, fields, notes, expiry, full: true });
+  const speechFullEn = buildSpeech('en', { kind, title, alerts, fields, notes, expiry, full: true });
 
   return {
     couldNotRead: false,
@@ -446,6 +464,8 @@ export function analyzeLabel(
     paragraphs,
     speechZh,
     speechEn,
+    speechFullZh,
+    speechFullEn,
     normalizedText: text,
   };
 }
@@ -458,44 +478,34 @@ function buildSpeech(
     alerts: SafetyAlert[];
     fields: Field[];
     notes: Note[];
-    disclaimer: boolean;
     expiry: ExpiryInfo | null;
+    full: boolean;
   },
 ): string {
   const parts: string[] = [];
   if (input.alerts.length) {
     parts.push(lang === 'zh' ? '安全提醒。' : 'Safety alert.');
-    input.alerts.forEach((alert, index) => {
-      const body = lang === 'zh' ? alert.speechZh : alert.speechEn;
-      parts.push(lang === 'zh' ? `第${index + 1}项，${body}` : `Item ${index + 1}. ${body}`);
+    input.alerts.forEach((alert) => {
+      parts.push(lang === 'zh' ? alert.speechZh : alert.speechEn);
     });
   }
+  if (input.title) parts.push(lang === 'zh' ? `名称，${input.title}` : `Name, ${input.title}`);
   const dose = input.fields.find((field) => field.id === 'dose');
   if (dose) parts.push(`${lang === 'zh' ? dose.labelZh : dose.labelEn}，${dose.value}`);
-  if (input.disclaimer) parts.push(lang === 'zh' ? DISCLAIMER.zh : DISCLAIMER.en);
-  const kindLabel = KIND_LABEL[input.kind];
-  if (input.title) {
-    parts.push(lang === 'zh' ? `${kindLabel.zh}，${input.title}` : `${kindLabel.en}, ${input.title}`);
-  } else {
-    parts.push(lang === 'zh' ? kindLabel.zh : kindLabel.en);
-  }
-
-  const prices = input.fields.filter((field) => field.id.startsWith('price-'));
+  const expiryField = input.fields.find((field) => field.id === 'expiry');
+  if (expiryField) parts.push(`${lang === 'zh' ? expiryField.labelZh : expiryField.labelEn}，${expiryField.value}`);
   for (const field of input.fields) {
-    if (field.id === 'dose' || field.id === 'title' || field.id.startsWith('price-')) continue;
-    if (field.id === 'expiry' && input.alerts.some((alert) => alert.id === 'expired' || alert.id === 'soon')) continue;
+    if (!field.id.startsWith('price-') && !field.id.startsWith('p-')) continue;
     if (field.id.startsWith('p-') && input.kind !== 'letter' && input.kind !== 'sign') continue;
     const label = lang === 'zh' ? field.labelZh : field.labelEn;
     parts.push(`${label}，${field.value}`);
   }
-  for (const field of prices) {
-    const label = lang === 'zh' ? field.labelZh : field.labelEn;
-    parts.push(`${label}，${field.value}`);
-  }
-
   if (!input.expiry) {
     const dateNote = input.notes.find((note) => note.zh.includes('日期') || note.zh.includes('到期'));
     if (dateNote) parts.push(lang === 'zh' ? dateNote.zh : dateNote.en);
+  }
+  if (input.kind === 'medicine') {
+    parts.push(input.full ? (lang === 'zh' ? DISCLAIMER.zh : DISCLAIMER.en) : lang === 'zh' ? '请遵医嘱。' : 'Follow a clinician.');
   }
   return joinSpeech(parts);
 }
