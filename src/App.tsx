@@ -11,6 +11,9 @@ import { currentMemoryTier, hapticsAllowed, type MemoryMode } from './lib/memory
 import { livePoliteness, wantsFullDisclaimer } from './lib/a11y.ts';
 import { classifyPress, nextMilestones } from './lib/press.ts';
 import { describeOcrProgress, progressValue, recognizeImage } from './lib/ocr.ts';
+import { joinPasses } from './lib/ocrPasses.ts';
+import { recognizeSecond } from './lib/ppocr.ts';
+import { secondReadUpdate } from './lib/secondRead.ts';
 import { answerQuestion } from './lib/qa.ts';
 import { askChrome, askEndpoint, type EndpointSettings } from './lib/remote.ts';
 import { SAMPLES, sampleUrl, type Sample } from './lib/samples.ts';
@@ -18,7 +21,7 @@ import { describeScene, releaseVisionSessions } from './lib/scene.ts';
 import { startFramingGuide } from './framing/session.ts';
 import { compareMedicines, type CompareSide } from './lib/compare.ts';
 import { loadProfile, saveProfile } from './lib/profile.ts';
-import { canListen, canSpeak, isReadCommand, listenOnce, speakText, stopSpeaking } from './lib/speech.ts';
+import { canListen, canSpeak, isReadCommand, listenOnce, speakText, stopSpeaking, whenQuiet } from './lib/speech.ts';
 
 const EMPTY_ENDPOINT: EndpointSettings = { baseUrl: '', model: '', apiKey: '', allowText: false };
 
@@ -227,11 +230,28 @@ export default function App() {
       setBusy(false);
       pulse(read.alerts.length ? 'alert' : read.couldNotRead ? 'error' : 'ready');
       say(speechOf(read));
+      void secondRead(nextBlob, text, read);
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : String(caught));
       pulse('error');
     }
+  }
+
+  /** PP-OCR reads the same photo after the first answer; only new alerts or a changed date are spoken. */
+  async function secondRead(nextBlob: Blob, firstText: string, first: ReadResult) {
+    const second = await recognizeSecond(nextBlob);
+    if (!second.trim() || blobRef.current !== nextBlob) return;
+    const merged = joinPasses(firstText, second);
+    const read = analyzeLabel(merged, { today: todayCivil(), allergies, medicines });
+    if (blobRef.current !== nextBlob) return;
+    setOcrText(merged);
+    const update = secondReadUpdate(first, read, lang);
+    if (!update) return;
+    await whenQuiet();
+    if (blobRef.current !== nextBlob) return;
+    pulse(read.alerts.length ? 'alert' : 'ready');
+    say(update);
   }
 
   async function useSample(sample: Sample) {

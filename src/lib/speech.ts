@@ -111,3 +111,15 @@ export function listenOnce(
 export function isReadCommand(text: string): boolean {
   return /^(开始|看这里|读取|读一下|look|read|read this)$/i.test(text.trim());
 }
+
+/** Resolves once nothing is being spoken (or after `maxMs`), so a follow-up never cuts the first answer. */
+export function whenQuiet(maxMs = 60_000): Promise<void> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (!canSpeak() || !window.speechSynthesis.speaking || Date.now() - started > maxMs) resolve();
+      else setTimeout(tick, 300);
+    };
+    tick();
+  });
+}
