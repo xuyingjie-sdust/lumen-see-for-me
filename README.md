@@ -1,3 +1,196 @@
-# New repo
+# 流明 Lumen
 
-This repo was created by a Cursor cloud agent.
+流明 is an on-device “see for me” page for people who are blind or have low vision. Point a phone at a medicine box, ingredient list, menu, sign, or letter. Tap once. It reads the text aloud, and it speaks safety first: expired, expiring within 7 days, and allergens on your list.
+
+The photo never leaves the device in the default mode. There is no Lumen server. After the first load, the page works offline.
+
+Chinese labels come first. A box that prints 生产日期 and 保质期：12个月 does not need a separate expiry line. Lumen adds the months itself. English labels work too.
+
+## How this differs from Be My Eyes, Seeing AI, and Envision
+
+| | Lumen | Be My Eyes | Seeing AI | Envision |
+| --- | --- | --- | --- | --- |
+| Where recognition runs | On this device | A volunteer or a cloud model | Microsoft’s cloud | Envision’s cloud |
+| Install | No. A link, and an optional home-screen install | App | App | App, often with glasses |
+| Photo leaves the phone | No, in the default mode | Yes | Yes | Yes |
+| Language | Chinese first, English as well | English first | English first | English first |
+| 生产日期 + 保质期 N 个月 | Computed, then checked against today | Read out only if a person or model notices | Not the product’s job | Not the product’s job |
+| Allergy list | Yours, stored on the device, spoken first | You can ask a person | Not the core feature | Not the core feature |
+
+Those three are useful products. They need an account or an install, and the picture goes somewhere else. Lumen is the page you can open on a borrowed phone, on a train with no signal, without creating an account.
+
+## What you can do
+
+1. Tap **读取并朗读**, or press Space, or say “读取”.
+2. Use the camera, upload a photo, or tap one of the eight synthetic demos.
+3. Listen. If there is a safety alert, it is the first thing spoken and the first thing on the page.
+4. Ask a follow-up by voice or by typing: “什么时候过期？”, “有花生吗？”, “怎么吃？”, “读第二段”, “多少钱？”.
+
+Medicine boxes always get this sentence, after any alert and before the dose: “这不是用药建议。请以包装原文为准，并咨询药师或医生。” Lumen will not answer “这个药能吃吗？” with advice.
+
+## How the reading works
+
+Safety math is code. A model is not allowed to invent a date or an ingredient.
+
+1. **Tesseract.js** (`chi_sim` + `eng`, LSTM, the `4.0.0_best_int` models) reads the image in the browser. Language data and the WASM core are served from this site, not from a CDN, and the service worker caches them.
+2. **Rules** turn the text into a label:
+   - Explicit dates: 有效期至, 失效日期, EXP, and similar.
+   - Or 生产日期 plus 保质期 counted in 个月, 天, or 年, including numerals such as 二十四.
+   - Status uses the device’s date. Expired means before today. “Within 7 days” includes today through the seventh day.
+   - Allergens are matched against your list. The defaults are 花生, 牛奶, 鸡蛋, and 麸质. 乳酸菌 is not treated as milk. 拿铁 is not assumed to contain milk unless the word is written.
+   - Prices (`18元`, `¥16`), doses (`一次2片，一日3次`), and hazards (台阶, 小心地滑, 高压) are extracted the same way.
+3. **Optional models**, only if you ask, and never allowed to override an alert:
+   - Chrome’s built-in Prompt API (`LanguageModel` / `window.ai.languageModel`) for a follow-up the rules cannot answer. Text only. On device. No key.
+   - A small image-caption model, `Xenova/vit-gpt2-image-captioning` via Transformers.js. WebGPU if the browser has it, otherwise WASM. The weights download once and the browser cache keeps them. The caption is English and is labeled as a hint.
+   - Your own OpenAI-compatible endpoint (an Ollama server on `http://localhost:11434/v1` works). The key stays in `localStorage`. Nothing is sent until you check “允许把识别出的文字发到我的接口”, and even then only the recognized text is sent, not the photo.
+
+### Why not a vision-language model for everything?
+
+A model that can read a Chinese medicine box reliably is large, and it still invents dates. The expiry decision has to be checkable. Tesseract plus a few dozen lines of date arithmetic is smaller, works without WebGPU, and fails closed: if the date is incomplete, Lumen says it does not know.
+
+The tradeoff is OCR quality. Printed labels with a clean photo work. Curved bottles, glare, blur, and handwriting often do not. That is a documented failure, not a hidden one.
+
+## Sample inputs and outputs
+
+The pictures in `public/samples/` are drawn by `scripts/make_samples.py`. They are not photographs of real products. Dates below assume the device date is **7 December 2026** (the week of the AI OpenBuild deadline). The page uses the real device clock, so after 10 December 2026 the medicine demo correctly becomes “expired”.
+
+**药盒，7天内到期** (`medicine-soon.png`)
+
+Printed line: `有效期至：2026年12月10日`. Dose: `一次2片，一日3次`.
+
+Spoken order:
+
+1. Safety alert: within 7 days, 3 days left, expiry 10 December 2026, taken from the printed date.
+2. “这不是用药建议……”
+3. It is a medicine label, name 安稳片, then the strength and the printed dose.
+
+**食品，已过期，含花生和牛奶** (`snack-expired.png`)
+
+`生产日期：2024年01月15日` and `保质期：12个月` become **15 January 2025**. On 7 December 2026 that is expired. Peanut and milk are on the default list.
+
+Spoken order: expired, then the allergen alert, then the name. There is no dosing advice, because it is a food label.
+
+**咖啡菜单** (`cafe-menu.png`)
+
+Prices 18, 22, 26, 28, and 16 yuan. Peanut, milk, and egg are spoken before the prices. A latte line is not called milk unless the characters 牛奶 or the word milk are on it. The demo writes 热牛奶 separately, and the peanut drink is also labeled `peanut` so a misread 花 character still matches.
+
+**饼干配料表** (`biscuit-label.png`)
+
+Production 1 November 2026 plus 12 months is 1 November 2027, so it is not expired. Gluten (小麦粉), peanut, milk, and egg are still announced first.
+
+**公交站牌** (`bus-sign.png`)
+
+Text only. No map. “请留意脚下台阶” is a safety alert and is spoken first. The times are not an expiry.
+
+**通知** (`letter.png`)
+
+Two paragraphs. The date 20 December 2026 is a homework deadline. Lumen says it is not a shelf life and does not call the letter expired. “读第二段” returns the second paragraph.
+
+**洗发水** (`shampoo.png`)
+
+Production 1 December 2026 plus 36 months. No safety alert.
+
+**故意模糊的标签** (`blurry-label.png`)
+
+The pixels are a real label that was rotated, blurred, and downsampled. OCR returns almost nothing. Lumen says it cannot read the text and will not guess a date.
+
+## Stack and credits
+
+- [Vite](https://vite.dev/), React, TypeScript, Tailwind CSS
+- [Tesseract.js](https://github.com/naptha/tesseract.js) and [tesseract.js-core](https://github.com/naptha/tesseract.js-core), Apache-2.0, with `@tesseract.js-data/chi_sim` and `@tesseract.js-data/eng`
+- [Transformers.js](https://huggingface.co/docs/transformers.js) for the optional caption model
+- [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) by the Braille Institute, SIL Open Font License
+- Web Speech API for speaking and for speech recognition where the browser has it
+- A small service worker generated at build time. Demo images are drawn with WenQuanYi Micro Hei
+
+No API key is in the repository or in the built page.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:47291 . `npm install` copies the OCR models into `public/` from the Tesseract data packages. The dev server does not register the service worker.
+
+## Production build
+
+```bash
+npm run build
+npm run preview
+```
+
+`dist/` is a static site. The service worker precaches the app, the demo images, the Chinese and English OCR models, and the Tesseract core. The optional caption runtime is not precached; it is cached the first time you use “描述场景”.
+
+Surge, from the repo root:
+
+```bash
+npx surge dist
+```
+
+GitHub Pages: publish `dist/`. The asset paths assume the site is at the domain root. For a project site under `/repo-name/`, set `base` in `vite.config.ts` to `/repo-name/` and build again.
+
+To try offline: open the preview once while online, then switch the browser to offline and reload. Reading a demo still works.
+
+Install: in Chromium, use “安装到主屏幕” when the browser offers it, or the browser’s own install menu.
+
+## What was built for AI OpenBuild
+
+This repository is the hackathon entry. It was built in December 2026 by one student for the Devpost AI OpenBuild deadline (10 December 2026, 11:45pm EST). The page, the Chinese expiry and allergen rules, the eight synthetic labels, the tests, the service worker, and these notes were all made for that entry.
+
+The camera framing module (`src/framing`) was drafted with MiniMax Code (MiniMax-M4) and reviewed by us. It turns detection boxes into a direction, a closer/farther cue, a 0–1 score, spoken hints, a beep that speeds up as the score rises, and an auto-capture after the score stays above 0.75 for 600ms. The live camera loop feeds it text-region boxes from the preview.
+
+## Framing
+
+While the camera is open, a downscaled frame is scanned for text-like edges. Those boxes go to `computeGuidance`. The phone is told 往左一点 / 拿近一点 / 拿远一点 / 对准了. The same hint is not repeated within 1.5s. A steady high score takes the photo.
+
+Known limit, pinned in `tests/fragmented-label.test.ts`: a glossy curved label that breaks into scattered boxes, plus a stray box near the edge, makes the union look wide and clipped. Guidance can say “拿远一点” or point the wrong way even when the bottle is roughly centered. That case is not special-cased.
+
+## Tests
+
+```bash
+npm test
+```
+
+Vitest covers:
+
+- month arithmetic, including 31 January plus one month
+- 保质期 in months, days, years, and 二十四
+- the 7-day window, including today and day 7
+- yuan and `¥` prices, and doses
+- speech order: expiry, then allergens, then the medicine disclaimer, then the name
+- a letter deadline that must not become an expiry
+- turning an allergen off and watching the alert disappear
+
+`src/lib/ocr.integration.test.ts` runs Tesseract on the real demo images and checks the medicine box, the expired snack, the menu, the bus sign, and the blurry failure.
+
+### Failure cases
+
+Documented in `src/lib/failures.test.ts` and in the blurry demo:
+
+- Almost no OCR text does not become an expiry. The app says it will not guess.
+- `生产日期：2024年` with no month and day is not expired.
+- Two dates with no 生产日期 or 有效期至 label are not assigned a role.
+- `EXP 10/12/2026` is ambiguous (10 December or 12 October) and is ignored.
+- Two printed expiry dates that disagree stop the judgment.
+- 乳酸菌 is not milk. 拿铁 is not inferred to contain milk.
+- A curved, glossy, or handwritten label often fails the same way as the blurry demo. Lumen would rather say “读不到” than announce a date that is not there.
+- Scattered boxes from a glossy bottle, plus a stray box at the edge, make framing point the wrong way. `tests/fragmented-label.test.ts` pins that result.
+
+Other limits: 开封后 N 天 is not a printed expiry. OCR mixes up similar characters (花 and 伦, 麸 and 款, 末 and 未). Wheat flour still counts as gluten when 麸质 is misread, and the menu demo repeats `peanut` in English for the same reason. iOS speech recognition is limited. The Chrome built-in model only exists on browsers that ship it, and it was not available in the browser used to test this entry. The caption model was not downloaded during testing; the button is there, and a failure stays on that button instead of replacing the OCR result.
+
+## Accessibility
+
+- Atkinson Hyperlegible, 18px base, two larger steps
+- Black on warm white, and a yellow-on-black higher-contrast theme. Alerts are yellow with the words 安全提醒, not color alone
+- Targets are at least 48px. The main control is taller
+- Native buttons, a native dialog, labels on fields, a skip link, and focus moved to the result
+- A polite live region for progress. The alert is an `role="alert"` region
+- Space reads. Esc stops speech. Vibration for alerts can be turned off
+- `prefers-reduced-motion` removes animation
+- If the browser cannot speak, the same text is on the page for a screen reader
+
+## Privacy
+
+Default mode: the image, the OCR, and the allergy list stay in the browser. The allergy list and an optional endpoint key are in `localStorage` on this device. Clearing the endpoint in Settings removes the key. Do not commit a key. There is nowhere in the source to put one.

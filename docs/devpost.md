@@ -1,0 +1,72 @@
+# Devpost draft — 流明 Lumen
+
+Hackathon: AI OpenBuild (https://ai-openbuild.devpost.com/)
+Deadline: 10 December 2026, 11:45pm EST
+Team: one student
+
+## Inspiration
+
+Chinese medicine boxes and food packs often do not print a single expiry date. They print 生产日期 and 保质期：12个月, and they expect you to add. Ingredient lists use 花生, 牛奶, 鸡蛋, 麸质, sometimes without an English “contains” line.
+
+The tools people already know — Be My Eyes, Seeing AI, Envision — are installed apps. The photo or the video leaves the phone. They are built around English. A volunteer or a cloud model might read the date aloud and still not tell you that the box expired last January, or that the biscuit contains something on your list.
+
+I wanted a link, not an install. The picture should stay on the phone. The first sentence should be the dangerous one.
+
+## What it does
+
+流明 (Lumen) reads a label with the camera, an upload, or a built-in demo, then speaks.
+
+- On a medicine box it says the name, the strength, and the printed dose, and it always adds: this is not medical advice, check with a pharmacist or doctor.
+- If the pack is expired, or expires within 7 days, that is sentence one. “Within 7 days” includes a pack that expires today.
+- If you listed 花生, 牛奶, 鸡蛋, or 麸质 (you can change the list), a match is also sentence one, right after the expiry alert.
+- 生产日期 plus 保质期 N 个月 is added in code. The model is not asked for the date.
+- A menu comes back as items and prices. A letter can be asked for “the second paragraph”. A bus-stop sign is text only. There is no map. “台阶” is announced before the timetable.
+- Follow-up questions work by voice or by typing. If the rules can answer, they answer. A browser built-in model or your own endpoint is used only for a question the rules cannot answer, and only the recognized text is sent — and only if you turn that on.
+- Eight synthetic demos let a judge try it without a camera, including one label that is deliberately blurred. On that one, Lumen says it cannot read the text and will not guess a date.
+
+The default path never uploads the photo. After the first load, a service worker keeps the page and the OCR models on the device.
+
+## How we built it
+
+The page is a static Vite + React + TypeScript app. Tailwind handles layout. The type is Atkinson Hyperlegible, with a system Chinese font behind it.
+
+OCR is Tesseract.js with Chinese simplified and English, running in a Web Worker. The traineddata and the WASM core are copied out of the npm packages at build time and served same-origin so the app does not depend on a CDN once it is cached.
+
+Everything that can hurt someone — expiry, the 7-day window, allergen matches — is a plain function with unit tests. The speech string is built so the alert is a prefix. A vision-language model is optional and cannot overwrite those fields. Chrome’s on-device Prompt API is used the same way, when the browser actually has it. An OpenAI-compatible box is opt-in, key kept in localStorage, images never attached.
+
+The demo pictures are drawn with Pillow and a CJK font, then one of them is blurred on purpose. An integration test OCRs those files and checks the alerts.
+
+The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us. The camera loop calls it for stage-2 text guidance, throttled speech hints, beeps, and auto-capture.
+
+## Challenges
+
+Chinese shelf life is a calculation, not a string to read. Getting 保质期：12个月 onto a civil date, including month-end clamping, had to be boring and testable.
+
+Tesseract inserts spaces between characters and confuses 花 with similar shapes. The normalizer rejoins Chinese without deleting line breaks (the first version ate newlines and then the price parser saw one giant line). Allergen patterns are deliberately narrow: 乳 alone would flag 乳酸菌, so it does not. The cost is false negatives. 拿铁 is not called milk.
+
+A big multimodal model would look more like “AI” in a demo and would be worse at the one fact that matters. Shipping the OCR runtime fully offline, without a CDN, took more care than calling an API. The optional caption model is still a large download, so it stays off the critical path.
+
+Speech and a screen reader will both talk if both are on. Esc stops the spoken voice. The alert is also text.
+
+## Accomplishments that we're proud of
+
+- A judge can tap a demo and hear “已经过期” before the product name, with the date computed from 生产日期 and 保质期.
+- The same tap on the medicine demo hears the 7-day warning before the disclaimer, and the disclaimer before the dose.
+- The blurry demo does not invent a date. The tests lock that in.
+- The photo path for the default mode is the browser. No key in the repo. `npm run build` emits a static `dist/` that can go on Surge or GitHub Pages, and the service worker caches the OCR models.
+
+## What we learned
+
+“Read the label” is not the same as “tell me if I should worry”. The worrying part is a small amount of arithmetic and a list of words, and it should run even when the fancy model is unavailable.
+
+Failing closed is a feature. An accessibility tool that guesses an expiry is worse than one that says it could not read the line.
+
+On-device Chinese OCR is good enough for a clean, flat, printed label and not good enough for a curved bottle. The product has to say that in the interface, not only in a README.
+
+## What's next
+
+- A perspective crop so a phone photo of a box is as clean as the demos.
+- 开封后 N 天 as its own clock, separate from the printed shelf life.
+- More allergen synonyms checked by a person, not guessed by a model.
+- A caption model that actually reads Chinese scenes, once a small enough one exists to cache on a phone.
+- A user correction: if OCR misreads 花生, the person can fix the text and the alerts recompute without a new photo.
