@@ -8,6 +8,8 @@
 // variant pipeline : what the app does after capture: OCR on the whole photo -> normalizeOcr -> analyzeLabel
 // variant baseline : the same raw OCR text, naive keyword rules (no normalisation, no labelled-date logic)
 // variant sparse   : eval-only prototype: app OCR pass + a second PSM SPARSE_TEXT pass (stamps); proposed fix.
+// variant v2       : the app after the Dec 8 fixes: first pass; when needsSparsePass() (src/lib/ocrPasses.ts)
+//                    the app runs a second SPARSE_TEXT pass, so the cached sparse text/time is used (or OCR'd live).
 // variant prep     : eval-only preprocessing prototype (grayscale, contrast stretch, upscale small images)
 //                    before the same pipeline. Proposed app fix; see eval/FINDINGS.md.
 // Baseline reuses pipeline OCR text when out/<set>-pipeline.jsonl exists, so both see identical OCR.
@@ -26,6 +28,7 @@ const jiti = createJiti(import.meta.url);
 // --src lets the same harness score an older checkout (e.g. a git worktree of the previous release)
 const srcRoot = process.argv.includes('--src') ? resolve(process.argv[process.argv.indexOf('--src') + 1]) : root;
 const { analyzeLabel } = await jiti.import(resolve(srcRoot, 'src/lib/analyze.ts'));
+const { needsSparsePass } = await jiti.import(resolve(srcRoot, 'src/lib/ocrPasses.ts'));
 const { decodeYoloDetections, letterbox } = await jiti.import(resolve(root, 'src/framing/yoloDecode.ts'));
 const { createWorker, PSM } = await import('tesseract.js');
 const sharp = (await import('sharp')).default;
@@ -96,6 +99,8 @@ function fromResult(r) {
     expiry: r.expiry ? `${r.expiry.date.year}-${pad(r.expiry.date.month)}-${pad(r.expiry.date.day)}` : null,
     status: r.expiry?.status ?? null,
     expirySource: r.expiry?.source ?? null,
+    expiryConfidence: r.expiry?.confidence ?? null,
+    expiryPrecision: r.expiry?.precision ?? null,
     dose: r.fields.find((f) => f.id === 'dose')?.value ?? null,
     spec: r.fields.find((f) => f.id === 'spec')?.value ?? null,
     dosages: r.dosages,
@@ -156,9 +161,14 @@ async function makeWorker() {
 }
 
 const pipelineOcr = new Map();
-if (VARIANT === 'baseline' || VARIANT === 'sparse' || args.reuse) {
+if (VARIANT === 'baseline' || VARIANT === 'sparse' || VARIANT === 'v2' || args.reuse) {
   const p = resolve(here, 'out', `${SET}-pipeline.jsonl`);
-  if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); pipelineOcr.set(j.id, j); }
+  if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }
+}
+const sparseOcr = new Map();
+if (VARIANT === 'v2') {
+  const p = resolve(here, 'out', `${SET}-sparse.jsonl`);
+  if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) sparseOcr.set(j.id, j); }
 }
 
 async function reanalyze() {
@@ -182,8 +192,31 @@ async function main() {
       const file = imgPath(rec);
       try {
         let text, ocrMs, conf;
+        let secondPass = false;
         const cached = pipelineOcr.get(rec.id);
-        if (VARIANT === 'sparse') {
+        if (VARIANT === 'v2') {
+          let first = cached;
+          if (!first) {
+            await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+            const t0 = performance.now();
+            const { data } = await w.recognize(readFileSync(file));
+            first = { text: data.text ?? '', ocr_ms: Math.round(performance.now() - t0), conf: data.confidence };
+          }
+          ({ text, ocrMs, conf } = { text: first.text, ocrMs: first.ocr_ms, conf: first.conf });
+          if (needsSparsePass(first.text)) {
+            const sp = sparseOcr.get(rec.id);
+            if (sp) ({ text, ocrMs } = { text: sp.text, ocrMs: sp.ocr_ms });
+            else {
+              await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+              const t0 = performance.now();
+              const { data } = await w.recognize(readFileSync(file));
+              await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+              ocrMs = first.ocr_ms + Math.round(performance.now() - t0);
+              text = (data.text ?? '').trim() ? `${first.text}\n${data.text}` : first.text;
+            }
+            secondPass = true;
+          }
+        } else if (VARIANT === 'sparse') {
           // eval-only prototype: the app's SINGLE_BLOCK pass (cached) + a second SPARSE_TEXT pass for isolated stamps
           if (!cached) throw new Error('sparse needs out/<set>-pipeline.jsonl');
           await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
@@ -205,11 +238,11 @@ async function main() {
         const t1 = performance.now();
         const pred = VARIANT === 'baseline' ? naive(text) : fromResult(analyzeLabel(text, { today: TODAY, allergies: ALLERGIES }));
         const analyzeMs = Math.round((performance.now() - t1) * 100) / 100;
-        const yoloRes = yolo ? await runYolo(file) : null;
+        const yoloRes = yolo ? await runYolo(file) : VARIANT === 'v2' ? (cached?.yolo ?? null) : null;
         const row = {
           id: rec.id, set: SET, variant: TAG, text, conf, ocr_ms: ocrMs, analyze_ms: analyzeMs,
           // time from shutter to the first danger sentence being ready = OCR + rules (YOLO runs before the shutter)
-          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred,
+          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred, ...(VARIANT === 'v2' ? { second_pass: secondPass } : {}),
         };
         appendFileSync(outFile, JSON.stringify(row) + '\n');
       } catch (err) {

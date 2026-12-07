@@ -1,6 +1,7 @@
 import { enqueueModel } from './modelQueue';
 import { createWorker, PSM, type LoggerMessage, type Worker } from 'tesseract.js';
 import type { Lang } from '../i18n';
+import { joinPasses, needsSparsePass } from './ocrPasses';
 
 let workerPromise: Promise<Worker> | null = null;
 let onProgress: (message: LoggerMessage) => void = () => {};
@@ -42,7 +43,17 @@ export async function recognizeImage(blob: Blob, progress: (message: LoggerMessa
   onProgress = progress;
   const worker = await getOcrWorker();
   const result = await worker.recognize(blob, {}, { text: true, blocks: false, hocr: false, tsv: false });
-  return result.data.text ?? '';
+  const first = result.data.text ?? '';
+  if (!needsSparsePass(first)) return first;
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    const sparse = await worker.recognize(blob, {}, { text: true, blocks: false, hocr: false, tsv: false });
+    return joinPasses(first, sparse.data.text ?? '');
+  } catch {
+    return first;
+  } finally {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK }).catch(() => undefined);
+  }
 }
 
 export function describeOcrProgress(message: LoggerMessage, lang: Lang): string {
