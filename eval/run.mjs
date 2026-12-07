@@ -168,13 +168,14 @@ if (VARIANT === 'baseline' || VARIANT === 'sparse' || VARIANT === 'v2' || VARIAN
   if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }
 }
 // ppocr / tesspp: PP-OCR text from out/<set>-<pp>_raw.jsonl plus any sharded out/<set>-<pp>_s<N>_raw.jsonl.
-// --pp ppocr = PP-OCRv3 via RapidOCR (eval-only); --pp ppv5 = PP-OCRv5 mobile via esearch-ocr, the shipped recognizer.
+// --pp ppocr = PP-OCRv3 via RapidOCR (eval-only); --pp ppv5 = PP-OCRv5 mobile via esearch-ocr, uncapped engine.ocr (superseded);
+// --pp ppv5c = the shipped capped pipeline (src/lib/ppocrCore.ts: 1280 px, ≤80 boxes, own line order).
 // --base v2: tesspp appends PP text to the shipped Tesseract read (out/<set>-v2.jsonl, incl. the sparse pass).
 const ppOcr = new Map();
 if (VARIANT === 'ppocr' || VARIANT === 'tesspp') {
   const pp = args.pp ?? 'ppocr';
   const files = readdirSync(resolve(here, 'out')).filter((f) => f === `${SET}-${pp}_raw.jsonl` || new RegExp(`^${SET}-${pp}_s\\d+_raw\\.jsonl$`).test(f));
-  for (const f of files) for (const l of readFileSync(resolve(here, 'out', f), 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) ppOcr.set(j.id, j); }
+  for (const f of files) for (const l of readFileSync(resolve(here, 'out', f), 'utf8').trim().split('\n')) { const j = JSON.parse(l); ppOcr.set(j.id, j.error ? { ...j, text: '', ms: j.ms ?? 0 } : j); } // a crashed/failed PP read counts as an empty second read (the app keeps the first answer)
   if (args.base === 'v2') {
     pipelineOcr.clear();
     for (const l of readFileSync(resolve(here, 'out', `${SET}-v2.jsonl`), 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }

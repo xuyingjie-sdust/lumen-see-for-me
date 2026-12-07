@@ -42,3 +42,5 @@ Started 8 Dec 03:12 HKT. Each step commits and pushes.
 - Eval runner: eval/eso_eval.mjs (copy of /workspace/lumen-fixes/eso_eval.mjs; needs /tmp/eso node_modules + models). MODEL `v5` = capped pipeline → out/<set>-ppv5c_sN_raw.jsonl (records boxes/kept/rssMB); `v5raw` = old uncapped → ppv5.
 - Full capped rerun of main+hard(all 500)+mm started 04:20: `/workspace/lumen-fixes/runall_capped.sh` (6 slots), logs /tmp/eso/capped_*.log, ALLDONE in /tmp/eso/capped_done.log. Then use `--pp ppv5c` in place of ppv5 in the run.mjs commands.
 - Old uncapped main shards stopped at 2018+/2221 (superseded; the shipped pipeline is the capped one).
+- 04:35: capped run main 1016/2221, 0 errors. run.mjs now counts a crashed/failed PP read as an empty second read (not dropped). Old uncapped hard-tessppv5 / mm-ppv5 / mm-tessppv5 moved to eval/out/uncapped/. When ALLDONE:
+  `for s in main hard mm; do node eval/run.mjs --set $s --variant tesspp --pp ppv5c --base v2 --gate --tag tessppv5 --workers 1; node eval/run.mjs --set $s --variant ppocr --pp ppv5c --tag ppv5 --workers 1; done` (tags kept so report.py/plot.py work), then score/report/plot/build_results, then prose.
