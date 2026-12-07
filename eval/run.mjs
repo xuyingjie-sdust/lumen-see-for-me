@@ -28,7 +28,9 @@ const jiti = createJiti(import.meta.url);
 // --src lets the same harness score an older checkout (e.g. a git worktree of the previous release)
 const srcRoot = process.argv.includes('--src') ? resolve(process.argv[process.argv.indexOf('--src') + 1]) : root;
 const { analyzeLabel } = await jiti.import(resolve(srcRoot, 'src/lib/analyze.ts'));
-const { needsSparsePass } = await jiti.import(resolve(srcRoot, 'src/lib/ocrPasses.ts'));
+const { needsSparsePass, joinPasses } = await jiti.import(resolve(srcRoot, 'src/lib/ocrPasses.ts'));
+// --gate: apply the app's rule for when the PP-OCR second read runs (src/lib/secondRead.ts)
+const { wantsSecondRead } = process.argv.includes('--gate') ? await jiti.import(resolve(srcRoot, 'src/lib/secondRead.ts')) : {};
 const { decodeYoloDetections, letterbox } = await jiti.import(resolve(root, 'src/framing/yoloDecode.ts'));
 const { createWorker, PSM } = await import('tesseract.js');
 const sharp = (await import('sharp')).default;
@@ -197,7 +199,7 @@ async function main() {
   if (args.reanalyze) return reanalyze();
   console.log(`${SET}/${VARIANT}: ${todo.length} to run, ${done.size} already done, ${WORKERS} workers`);
   if (VARIANT === 'pipeline' && !args.reuse) yolo = await loadYolo();
-  const workers = await Promise.all(Array.from({ length: WORKERS }, makeWorker));
+  const workers = VARIANT === 'ppocr' || VARIANT === 'tesspp' ? Array.from({ length: WORKERS }, () => null) : await Promise.all(Array.from({ length: WORKERS }, makeWorker));
   let next = 0;
   let finished = 0;
   const started = performance.now();
@@ -214,7 +216,9 @@ async function main() {
           if (!pp) throw new Error('no ppocr text');
           if (VARIANT === 'ppocr') ({ text, ocrMs, conf } = { text: pp.text, ocrMs: pp.ms, conf: null });
           // shipped flow: the Tesseract answer is spoken first (TTFA unchanged); the PP-OCR read follows as an update
-          else ({ text, ocrMs, conf, ppMs } = { text: `${cached.text}\n${pp.text}`, ocrMs: cached.ocr_ms, conf: cached.conf, ppMs: pp.ms });
+          else if (wantsSecondRead && !wantsSecondRead(cached.text, analyzeLabel(cached.text, { today: TODAY, allergies: ALLERGIES }), false))
+            ({ text, ocrMs, conf } = { text: cached.text, ocrMs: cached.ocr_ms, conf: cached.conf });
+          else ({ text, ocrMs, conf, ppMs } = { text: joinPasses(cached.text, pp.text), ocrMs: cached.ocr_ms, conf: cached.conf, ppMs: pp.ms });
         } else if (VARIANT === 'v2') {
           let first = cached;
           if (!first) {

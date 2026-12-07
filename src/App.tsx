@@ -13,7 +13,7 @@ import { classifyPress, nextMilestones } from './lib/press.ts';
 import { describeOcrProgress, progressValue, recognizeImage } from './lib/ocr.ts';
 import { joinPasses } from './lib/ocrPasses.ts';
 import { recognizeSecond } from './lib/ppocr.ts';
-import { secondReadUpdate } from './lib/secondRead.ts';
+import { secondReadUpdate, wantsSecondRead } from './lib/secondRead.ts';
 import { answerQuestion } from './lib/qa.ts';
 import { askChrome, askEndpoint, type EndpointSettings } from './lib/remote.ts';
 import { SAMPLES, sampleUrl, type Sample } from './lib/samples.ts';
@@ -230,7 +230,7 @@ export default function App() {
       setBusy(false);
       pulse(read.alerts.length ? 'alert' : read.couldNotRead ? 'error' : 'ready');
       say(speechOf(read));
-      void secondRead(nextBlob, text, read);
+      if (wantsSecondRead(text, read, currentMemoryTier() === 'low')) void secondRead(nextBlob, text, read);
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : String(caught));

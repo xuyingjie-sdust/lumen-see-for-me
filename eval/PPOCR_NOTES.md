@@ -17,3 +17,9 @@ Started 8 Dec 03:12 HKT. Each step commits and pushes.
 - Real set (main, cached pipeline OCR): food→medicine 29/2042 → 2/2042 (both are tablet supplements); medicine recognised 32/111 → 29/111. mm: no kind/expiry change except none (0 diffs vs before the edit).
 - Caveat: the cues were tuned while looking at these same real photos.
 - Next: step 2, PP-OCR real-set run: `cd /tmp/eso && TAG=_sN /workspace/lumen-fixes/runshard.sh main v5 all N 6`.
+
+## Step 2 progress (branch ppocr-ship = main + ppocr-wip merged)
+- Gate `wantsSecondRead` (src/lib/secondRead.ts): never in low-memory mode; runs for Chinese text, no/low-confidence/month-only expiry, or an empty first read. eval `--gate` applies it.
+- eval: `node eval/run.mjs --set <s> --variant tesspp --pp ppv5 --base v2 --gate --tag tessppv5 --workers 1` (merges sharded raw files). `ppv5` alone: `--variant ppocr --pp ppv5 --tag ppv5`.
+- hard stamps (n=260): expiry exact 12 → 68; confident wrong 0 → 4; false expired 0 → 0; alert when due 8 → 47 of 178. Second read median 4.1 s after shutter (TTFA unchanged, first answer is Tesseract).
+- Raw OCR: eval/out/{main-ppv5_s0..5,hard-ppv5_s0..3,mm-ppv5}_raw.jsonl (mm done 324). main shards resume with `cd /tmp/eso && TAG=_sN /workspace/lumen-fixes/runshard.sh main v5 all N 6` (≈2.4 GB RAM each; 6 shards + anything else OOMs at 15.6 GB).

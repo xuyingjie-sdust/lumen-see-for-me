@@ -1,6 +1,17 @@
 import type { ReadResult } from './analyze';
 import { formatExpiryDate } from './dates';
 
+/**
+ * Whether to run the PP-OCR second read: never in low-memory mode (Tesseract only); otherwise when the
+ * photo has Chinese text, when no confident full expiry date was read (stamps, the expiry region), or
+ * when the first read came back empty.
+ */
+export function wantsSecondRead(firstText: string, first: ReadResult, lowMemory: boolean): boolean {
+  if (lowMemory) return false;
+  if (first.couldNotRead || /[\u4e00-\u9fff]/.test(firstText)) return true;
+  return !first.expiry || first.expiry.confidence === 'low' || first.expiry.precision === 'month';
+}
+
 const expiryKey = (read: ReadResult) =>
   read.expiry ? `${read.expiry.date.year}-${read.expiry.date.month}-${read.expiry.date.day}|${read.expiry.status}|${read.expiry.confidence}` : '';
 

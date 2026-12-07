@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeLabel } from './analyze';
 import { joinPasses } from './ocrPasses';
 import { ppText } from './ppocr';
-import { secondReadUpdate } from './secondRead';
+import { secondReadUpdate, wantsSecondRead } from './secondRead';
 
 const TODAY = { year: 2026, month: 12, day: 7 };
 const read = (text: string) => analyzeLabel(text, { today: TODAY, allergies: ['peanut', 'milk', 'egg', 'gluten'] });
@@ -37,5 +37,19 @@ describe('second reader follow-up', () => {
     expect(ppText({ columns: [{ parragraphs: [{ src: [{ text: '有效期至' }, { text: '2027.08' }] }] }, { parragraphs: [{ src: [{ text: 'EXP' }] }] }] })).toBe(
       '有效期至\n2027.08\nEXP',
     );
+  });
+});
+
+describe('wantsSecondRead', () => {
+  const at = (text: string) => analyzeLabel(text, { today: { year: 2026, month: 12, day: 7 }, allergies: [] });
+  it('skips in low-memory mode and on a confidently dated English label', () => {
+    const text = 'Oat biscuits\nBest before 2027.03.15';
+    expect(wantsSecondRead(text, at(text), true)).toBe(false);
+    expect(wantsSecondRead(text, at(text), false)).toBe(false);
+  });
+  it('runs for Chinese text, a missing date, or an empty read', () => {
+    expect(wantsSecondRead('配料：小麦粉', at('配料：小麦粉'), false)).toBe(true);
+    expect(wantsSecondRead('Oat biscuits', at('Oat biscuits'), false)).toBe(true);
+    expect(wantsSecondRead('', at(''), false)).toBe(true);
   });
 });
