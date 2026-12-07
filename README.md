@@ -30,23 +30,21 @@ Medicine boxes always get this sentence, after any alert and before the dose: �
 
 ## How the reading works
 
-Safety math is code. A model is not allowed to invent a date or an ingredient.
+Three stages. The first two run while the camera is open. The third runs after the shutter.
 
-1. **Tesseract.js** (`chi_sim` + `eng`, LSTM, the `4.0.0_best_int` models) reads the image in the browser. Language data and the WASM core are served from this site, not from a CDN, and the service worker caches them.
-2. **Rules** turn the text into a label:
-   - Explicit dates: 有效期至, 失效日期, EXP, and similar.
-   - Or 生产日期 plus 保质期 counted in 个月, 天, or 年, including numerals such as 二十四.
-   - Status uses the device’s date. Expired means before today. “Within 7 days” includes today through the seventh day.
-   - Allergens are matched against your list. The defaults are 花生, 牛奶, 鸡蛋, and 麸质. 乳酸菌 is not treated as milk. 拿铁 is not assumed to contain milk unless the word is written.
-   - Prices (`18元`, `¥16`), doses (`一次2片，一日3次`), and hazards (台阶, 小心地滑, 高压) are extracted the same way.
-3. **Optional models**, only if you ask, and never allowed to override an alert:
-   - Chrome’s built-in Prompt API (`LanguageModel` / `window.ai.languageModel`) for a follow-up the rules cannot answer. Text only. On device. No key.
-   - A small image-caption model, `Xenova/vit-gpt2-image-captioning` via Transformers.js. WebGPU if the browser has it, otherwise WASM. The weights download once and the browser cache keeps them. The caption is English and is labeled as a hint.
-   - Your own OpenAI-compatible endpoint (an Ollama server on `http://localhost:11434/v1` works). The key stays in `localStorage`. Nothing is sent until you check “允许把识别出的文字发到我的接口”, and even then only the recognized text is sent, not the photo.
+1. **CNN, real time.** YOLOv8n (COCO weights, ONNX, not trained here) runs in the browser with onnxruntime-web. WebGPU if the device has it, otherwise WASM, about 12 frames per second on a small frame. It looks for a held object (bottle, cup, book, phone, and similar COCO classes) and calls `computeGuidance` for coarse direction: center it, move closer, or move back. The weights are `public/models/yolov8n.onnx`. If the file or the runtime fails to load, the camera skips this stage and uses text boxes only.
+2. **Text region.** Once that object fills enough of the frame (`distance === 'ok'`), edge boxes from the same frame go to the same `computeGuidance`. Hints (往左一点, 拿近一点, 拿远一点, 对准了) are spoken at most every 1.5s. Beeps get faster as the score rises. A score above 0.75 held for 600ms takes the photo.
+3. **Understanding, after capture.** Tesseract.js (`chi_sim` + `eng`) reads the words. Dates, doses, prices, allergens, and expiry are computed in code, not by a model. A vision-language model can add a caption: Florence-2, then SmolVLM, then a small vit-gpt2 captioner if those two fail. WebGPU first, WASM otherwise. Weights download once and stay in the browser cache. Chrome’s built-in Prompt API (Gemini Nano) can answer a follow-up the rules do not cover. None of these models can overwrite an expiry or an allergen alert. An optional OpenAI-compatible endpoint accepts a key only at runtime (`localStorage`). The photo is not sent. Only recognized text is sent, and only if that box is checked.
 
-### Why not a vision-language model for everything?
+The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us.
 
-A model that can read a Chinese medicine box reliably is large, and it still invents dates. The expiry decision has to be checkable. Tesseract plus a few dozen lines of date arithmetic is smaller, works without WebGPU, and fails closed: if the date is incomplete, Lumen says it does not know.
+### Ultralytics license
+
+YOLOv8n weights are from Ultralytics, pretrained on COCO, exported to ONNX. Ultralytics publishes those weights under **AGPL-3.0**. This repository bundles that file, so the project is AGPL-3.0. See `LICENSE`. We did not train a model. Source: [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics). onnxruntime-web itself is MIT.
+
+### Why the split
+
+A transformer that understands a Chinese label is too slow and too willing to invent a date to run on every camera frame. A small CNN is fast enough to say “move left” while the phone is still moving. After the shutter, OCR plus rules decide expiry and allergens. The transformer, when it runs, only captions.
 
 The tradeoff is OCR quality. Printed labels with a clean photo work. Curved bottles, glare, blur, and handwriting often do not. That is a documented failure, not a hidden one.
 
@@ -159,7 +157,7 @@ Vitest covers:
 - 保质期 in months, days, years, and 二十四
 - the 7-day window, including today and day 7
 - yuan and `¥` prices, and doses
-- speech order: expiry, then allergens, then the medicine disclaimer, then the name
+- speech order: expiry or allergen, then the dose, then the medicine disclaimer, then the name, then the price
 - a letter deadline that must not become an expiry
 - turning an allergen off and watching the alert disappear
 

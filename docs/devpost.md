@@ -26,6 +26,20 @@ I wanted a link, not an install. The picture should stay on the phone. The first
 
 The default path never uploads the photo. After the first load, a service worker keeps the page and the OCR models on the device.
 
+## Sample input and output
+
+Input: the synthetic medicine label (`medicine-soon.png`), device date 7 December 2026. Printed line `有效期至：2026年12月10日`. Dose `一次2片，一日3次`.
+
+Spoken order: safety alert (within 7 days), dose, then “这不是用药建议。请以包装原文为准，并咨询药师或医生。”, then the name 安稳片.
+
+Input: `snack-expired.png`. `生产日期：2024年01月15日` plus `保质期：12个月` is 15 January 2025. Spoken order: already expired, then peanut and milk, then the name.
+
+Follow-ups on that same photo, no new picture: 多少钱, 什么时候过期, 怎么吃.
+
+## Stack
+
+Vite, React, TypeScript, Tailwind, Tesseract.js (chi_sim+eng), onnxruntime-web + YOLOv8n ONNX, Transformers.js (Florence-2, SmolVLM, vit-gpt2 fallback), Web Speech API, IndexedDB profile, service worker. No paid API. Team: one student.
+
 ## How we built it
 
 The page is a static Vite + React + TypeScript app. Tailwind handles layout. The type is Atkinson Hyperlegible, with a system Chinese font behind it.
@@ -36,7 +50,11 @@ Everything that can hurt someone — expiry, the 7-day window, allergen matches 
 
 The demo pictures are drawn with Pillow and a CJK font, then one of them is blurred on purpose. An integration test OCRs those files and checks the alerts.
 
-The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us. The camera loop calls it for stage-2 text guidance, throttled speech hints, beeps, and auto-capture.
+The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us. Stage 1 is YOLOv8n ONNX (Ultralytics COCO weights, AGPL-3.0, not trained here) via onnxruntime-web. Once the object fills the frame, stage 2 text boxes call `computeGuidance`. Stage 3 is Tesseract plus rules, then Florence-2 or SmolVLM for a caption. If YOLO fails to load, the camera stays on text guidance.
+
+## Failure case
+
+A blurred label returns almost no text. The app says it will not guess a date (`src/lib/failures.test.ts`, demo `blurry-label.png`). Glossy bottle labels that split into scattered boxes plus a stray edge box make framing point the wrong way. That result is pinned in `tests/fragmented-label.test.ts`, not special-cased.
 
 ## Challenges
 

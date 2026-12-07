@@ -1,7 +1,9 @@
 import { detectTextBoxes } from './detect';
 import { FramingBeeper, SpeechHintThrottler, hintFor, type AudioContextLike } from './audio.js';
-import { computeGuidance } from './guidance.js';
 import { FramingStability } from './stability.js';
+import { loadYolo, type YoloRunner } from './yolo';
+import { stageGuidance } from './yoloDecode.js';
+import type { Box } from './guidance.js';
 
 export type FramingSession = {
   stop: () => void;
@@ -21,7 +23,7 @@ export function startFramingGuide(
   video: HTMLVideoElement,
   handlers: {
     lang: 'zh' | 'en';
-    onGuidance: (guidance: ReturnType<typeof computeGuidance>, hint: string) => void;
+    onGuidance: (guidance: ReturnType<typeof stageGuidance>['guidance'], hint: string) => void;
     onHint: (hint: string) => void;
     onStable: () => void;
   },
@@ -34,6 +36,11 @@ export function startFramingGuide(
   const stability = new FramingStability();
   let stopped = false;
   let fired = false;
+  let yolo: YoloRunner | null | undefined;
+  let yoloBusy = false;
+  let objects: Box[] | null = null;
+  const yoloCanvas = document.createElement('canvas');
+  const yoloCtx = yoloCanvas.getContext('2d', { willReadFrequently: true });
 
   const timer = window.setInterval(() => {
     if (stopped || fired || !ctx || video.readyState < 2 || video.videoWidth < 2) return;
@@ -42,8 +49,33 @@ export function startFramingGuide(
     canvas.width = width;
     canvas.height = height;
     ctx.drawImage(video, 0, 0, width, height);
-    const frame = ctx.getImageData(0, 0, width, height);
-    const guidance = computeGuidance(detectTextBoxes(frame.data, width, height), width, height);
+    if (yolo === undefined) {
+      yolo = null;
+      void loadYolo().then((runner) => {
+        yolo = runner;
+      });
+    }
+    if (yolo && !yoloBusy && yoloCtx) {
+      yoloBusy = true;
+      yoloCanvas.width = width;
+      yoloCanvas.height = height;
+      yoloCtx.drawImage(canvas, 0, 0);
+      void yolo
+        .detect(yoloCanvas, width, height)
+        .then((boxes) => {
+          objects = boxes;
+        })
+        .catch(() => {
+          yolo = null;
+          objects = null;
+        })
+        .finally(() => {
+          yoloBusy = false;
+        });
+    }
+    const textBoxes = detectTextBoxes(ctx.getImageData(0, 0, width, height).data, width, height);
+    const picked = stageGuidance(yolo === null && objects === null ? null : objects, textBoxes, width, height);
+    const guidance = picked.guidance;
     const hint = hintFor(guidance, handlers.lang);
     handlers.onGuidance(guidance, hint);
     beeper.setScore(guidance.direction === 'none' ? 0 : guidance.score);
@@ -55,7 +87,7 @@ export function startFramingGuide(
       stability.reset();
       handlers.onStable();
     }
-  }, 220);
+  }, 80);
 
   return {
     stop() {

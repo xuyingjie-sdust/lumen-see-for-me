@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-tessdata.mjs",
+    "predev": "node scripts/copy-tessdata.mjs && node scripts/copy-ort.mjs",
     "dev": "vite --host 0.0.0.0 --port 47291 --strictPort",
-    "prebuild": "node scripts/copy-tessdata.mjs",
+    "prebuild": "node scripts/copy-tessdata.mjs && node scripts/copy-ort.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 47291 --strictPort",
     "pretest": "node scripts/copy-tessdata.mjs",
@@ -17,7 +17,8 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@huggingface/transformers": "^4.3.2",
-    "react": "^19.3.1",
+    "onnxruntime-web": "^1.21.0",
+    "onnxruntime-web": "^1.21.0",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0"
   },

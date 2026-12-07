@@ -251,6 +251,10 @@ export default function App() {
 
   function primary() {
     if (busy) return;
+    if (cameraOn) {
+      shoot();
+      return;
+    }
     if (blobRef.current) void runRead(blobRef.current);
     else fileRef.current?.click();
   }

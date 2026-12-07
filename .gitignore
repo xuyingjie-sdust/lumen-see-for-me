@@ -15,6 +15,7 @@ dist-ssr
 # OCR runtime copied from node_modules by scripts/copy-tessdata.mjs
 public/tessdata/
 public/tesseract/
+public/ort/
 /chi_sim.traineddata
 /eng.traineddata
 

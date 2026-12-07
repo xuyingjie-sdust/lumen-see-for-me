@@ -22,13 +22,17 @@ function lumenServiceWorker(): Plugin {
       const dist = join(process.cwd(), 'dist');
       const assets = walk(dist).filter((file) => {
         if (file.endsWith('/sw.js')) return false;
-        if (file.includes('ort-wasm') || file.includes('transformers.web')) return false;
+        if (file.includes('transformers.web') || file.includes('asyncify') || file.includes('jsep')) return false;
         return true;
       });
+      const relative = assets.map((file) => (file.startsWith('/') ? file.slice(1) : file));
       const source = `const CACHE=${JSON.stringify(`lumen-${Date.now()}`)};
-const ASSETS=${JSON.stringify(assets)};
+const ASSETS=${JSON.stringify(relative)};
+function abs(path) {
+  return new URL(path, self.location).href;
+}
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map(abs))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -66,7 +70,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
         }
         return response;
-      }).catch(() => (request.mode === 'navigate' ? caches.match('/index.html') : Promise.reject()));
+      }).catch(() => (request.mode === 'navigate' ? caches.match(abs('index.html')) : Promise.reject()));
     }),
   );
 });
@@ -77,6 +81,7 @@ self.addEventListener('fetch', (event) => {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss(), lumenServiceWorker()],
   server: { host: '0.0.0.0', port: 47291, strictPort: true },
   preview: { host: '0.0.0.0', port: 47291, strictPort: true },
