@@ -16,6 +16,7 @@ import {
 } from './dates';
 import { ingredientOverlap, medicinesMentioned } from './compare';
 import { levenshtein } from './fuzzy';
+import { foldTraditional } from './traditional';
 import {
   extractDosages,
   extractHazards,
@@ -78,7 +79,7 @@ export type ReadResult = {
 };
 
 const EXPIRY_LABEL =
-  /(?:有效期至|有效期到|失效日期|到期日期|到期日|保质期至|最佳食用日期|最佳使用日期|EXPIRY|EXP|USE BY|BEST BEFORE)\s*[:：]?/gi;
+  /(?:有效期至|有效期到|有效日期|有效期限|失效日期|到期日期|到期日|保质期至|保存期限至|保存期限|赏味期限|最佳食用日期|最佳使用日期|EXPIRY|EXP|USE BY|BEST BEFORE)\s*[:：]?/gi;
 const PRODUCTION_LABEL = /(?:生产日期|出厂日期|制造日期)\s*[:：]?/g;
 const BOILER = /合成演示|不是真实|演示专用|LUMEN|SYNTHETIC/i;
 
@@ -309,7 +310,7 @@ export function analyzeLabel(
   raw: string,
   options: { today: CivilDate; allergies: string[]; medicines?: string[] },
 ): ReadResult {
-  const text = normalizeOcr(raw);
+  const text = foldTraditional(normalizeOcr(raw));
   if (signalCount(text) < 4) {
     const empty = unreadable();
     empty.normalizedText = text;
