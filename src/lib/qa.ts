@@ -1,6 +1,6 @@
 import { priceText } from './extract';
 import type { ReadResult } from './analyze';
-import { formatDate } from './dates';
+import { formatExpiryDate } from './dates';
 
 export type Answer = { zh: string; en: string; confident: boolean };
 
@@ -50,8 +50,8 @@ export function answerQuestion(result: ReadResult, question: string): Answer {
         true,
       );
     }
-    const whenZh = formatDate(result.expiry.date, 'zh');
-    const whenEn = formatDate(result.expiry.date, 'en');
+    const whenZh = formatExpiryDate(result.expiry.date, result.expiry.precision, 'zh');
+    const whenEn = formatExpiryDate(result.expiry.date, result.expiry.precision, 'en');
     if (result.expiry.confidence === 'low') {
       return both(
         `日期不确定。读到的可能是${whenZh}，请找人确认。`,
@@ -61,6 +61,9 @@ export function answerQuestion(result: ReadResult, question: string): Answer {
     }
     if (result.expiry.status === 'expired') {
       return both(`已经过期。到期日是${whenZh}。`, `It is already expired. The expiry date is ${whenEn}.`, true);
+    }
+    if (result.expiry.status === 'soon' && result.expiry.precision === 'month') {
+      return both(`本月到期，包装只印了月份：${whenZh}。`, `It expires this month; the pack prints only the month: ${whenEn}.`, true);
     }
     if (result.expiry.status === 'soon') {
       return both(

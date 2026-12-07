@@ -128,17 +128,17 @@ const DATE_BODY = String.raw`(\d{4})\s*([年./-])\s*(\d{1,2})\s*[月./-]\s*(\d{1
 export type DateRead = { date: CivilDate; truncated: boolean; index: number; length: number };
 
 /**
- * A one-digit day at the end of an OCR line is often a cut-off two-digit day
- * (`2026.12.1` read from `2026.12.14`). Such a read is marked `truncated` and
- * must never be spoken as a date or turned into "expired".
+ * A one-digit day is often a cut-off two-digit day (`2026.12.1` read from `2026.12.14`).
+ * Such a read is marked `truncated` and must never be spoken as a date or turned into "expired".
  */
-function readMatch(match: RegExpExecArray | RegExpMatchArray, text: string, offset: number): DateRead | null {
+function readMatch(match: RegExpExecArray | RegExpMatchArray, offset: number): DateRead | null {
   const date = { year: Number(match[1]), month: Number(match[3]), day: Number(match[4]) };
   const dayRaw = match[4];
   const hasRi = Boolean(match[5]);
-  const after = text.slice(offset + match[0].length);
-  const atLineEnd = /^[^\p{L}\p{N}\n]*(?:\n|$)/u.test(after);
-  const truncated = dayRaw.length === 1 && !hasRi && atLineEnd;
+  // Packs print two-digit days (2026.12.01). A one-digit day with no 日 is how a cut-off
+  // `2026.12.14` reads, at a line end, before a gap of junk, or glued to the next character
+  // by normalisation (`2026.12.1所`). It is never confirmed.
+  const truncated = dayRaw.length === 1 && !hasRi;
   if (!isValidDate(date)) return null;
   return { date, truncated, index: offset, length: match[0].length };
 }
@@ -147,7 +147,7 @@ export function findDateReads(text: string): DateRead[] {
   const out: DateRead[] = [];
   const re = new RegExp(DATE_BODY, 'g');
   for (const match of text.matchAll(re)) {
-    const read = readMatch(match, text, match.index ?? 0);
+    const read = readMatch(match, match.index ?? 0);
     if (read) out.push(read);
   }
   return out;
@@ -166,10 +166,74 @@ export function parseDateReadAfter(text: string, index: number): DateRead | null
   const re = new RegExp(`^${DATE_BODY}`);
   const match = re.exec(slice.slice(lead));
   if (!match) return null;
-  return readMatch(match, text, index + lead);
+  return readMatch(match, index + lead);
 }
 
 export function parseDateAfter(text: string, index: number): CivilDate | null {
   const read = parseDateReadAfter(text, index);
   return read && !read.truncated ? read.date : null;
+}
+
+const MONTH_ABBR = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const MONTH_WORD = String.raw`(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?`;
+
+export type ExpiryRead =
+  | { kind: 'day'; date: CivilDate; truncated: boolean }
+  | { kind: 'month'; date: CivilDate }
+  | { kind: 'ambiguous'; raw: string };
+
+function monthEnd(year: number, month: number): CivilDate | null {
+  const date = { year, month, day: 1 };
+  if (!isValidDate(date)) return null;
+  return { year, month, day: daysInMonth(year, month) };
+}
+
+/**
+ * The date right after an expiry word. Besides yyyy.mm.dd this accepts what medicine and
+ * European packs print: dd.mm.yyyy, a month (EXP 2027/08, 08/2027, MAR 2027, valid through
+ * the end of that month), and dd/mm/yyyy when one part is above 12. 10/12/2026 stays ambiguous.
+ */
+export function parseExpiryAfter(text: string, index: number): ExpiryRead | null {
+  const full = parseDateReadAfter(text, index);
+  if (full) return { kind: 'day', date: full.date, truncated: full.truncated };
+  const slice = text.slice(index, index + 40).replace(/^[\s:：]*/, '');
+  let m = /^(\d{1,2})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{4})(?!\d)/.exec(slice);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[3]);
+    const year = Number(m[4]);
+    let date: CivilDate | null = null;
+    if (m[2] === '.') date = { year, month: b, day: a };
+    else if (a > 12 && b <= 12) date = { year, month: b, day: a };
+    else if (b > 12 && a <= 12) date = { year, month: a, day: b };
+    else if (a === b) date = { year, month: a, day: b };
+    else return { kind: 'ambiguous', raw: m[0] };
+    return date && isValidDate(date) ? { kind: 'day', date, truncated: false } : null;
+  }
+  m = /^(\d{4})\s*[./-]\s*(\d{1,2})(?![\d./-])/.exec(slice) ?? /^(\d{4})\s*年\s*(\d{1,2})\s*月(?!\s*\d)/.exec(slice);
+  if (m) {
+    const date = monthEnd(Number(m[1]), Number(m[2]));
+    return date ? { kind: 'month', date } : null;
+  }
+  m = /^(\d{1,2})\s*[./-]\s*(\d{4})(?!\d)/.exec(slice);
+  if (m) {
+    const date = monthEnd(Number(m[2]), Number(m[1]));
+    return date ? { kind: 'month', date } : null;
+  }
+  m = new RegExp(String.raw`^${MONTH_WORD}[\s/.-]*(\d{4})(?!\d)`, 'i').exec(slice);
+  if (m) {
+    const date = monthEnd(Number(m[2]), MONTH_ABBR.indexOf(m[1].toUpperCase()) + 1);
+    return date ? { kind: 'month', date } : null;
+  }
+  return null;
+}
+
+export function formatMonth(date: CivilDate, lang: 'zh' | 'en'): string {
+  return lang === 'zh' ? `${date.year}年${date.month}月` : `${MONTHS[date.month - 1]} ${date.year}`;
+}
+
+/** Month-precision expiries are valid through the last day of that month. */
+export function formatExpiryDate(date: CivilDate, precision: 'day' | 'month' | undefined, lang: 'zh' | 'en'): string {
+  if (precision !== 'month') return formatDate(date, lang);
+  return lang === 'zh' ? `${formatMonth(date, 'zh')}底` : `the end of ${formatMonth(date, 'en')}`;
 }

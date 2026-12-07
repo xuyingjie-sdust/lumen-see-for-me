@@ -7,7 +7,9 @@ import {
   findDateReads,
   findDates,
   formatDate,
+  formatExpiryDate,
   parseDateReadAfter,
+  parseExpiryAfter,
   parseShelfLife,
   sameDate,
   type CivilDate,
@@ -50,6 +52,8 @@ export type ExpiryInfo = {
   status: ExpiryStatus;
   days: number;
   source: 'explicit' | 'computed';
+  /** 'month': the pack printed only a month (EXP 2027/08); date is that month's last day. */
+  precision: 'day' | 'month';
   /** 'low': the label word was garbled, so the date is spoken as uncertain and never as expired. */
   confidence: 'high' | 'low';
   production?: CivilDate;
@@ -80,7 +84,7 @@ export type ReadResult = {
 };
 
 const EXPIRY_LABEL =
-  /(?:有效期至|有效期到|有效日期|有效期限|失效日期|到期日期|到期日|保质期至|保存期限至|保存期限|赏味期限|最佳食用日期|最佳使用日期|EXPIRY|EXP|USE BY|BEST BEFORE)\s*[:：]?/gi;
+  /(?:有效期至|有效期到|有效日期|有效期限|失效日期|到期日期|到期日|保质期至|保存期限至|保存期限|赏味期限|最佳食用日期|最佳使用日期|BEST BEFORE END|BEST BEFORE|MINDESTENS HALTBAR BIS|EXP(?:IRY)?\.?\s*DATE|EXPIRY|EXPIRES|EXP\.?|USE BY|USE BEFORE)\s*[:：]?/gi;
 const PRODUCTION_LABEL = /(?:生产日期|出厂日期|制造日期)\s*[:：]?/g;
 const BOILER = /合成演示|不是真实|演示专用|LUMEN|SYNTHETIC/i;
 
@@ -147,6 +151,34 @@ function lowConfidenceExpiry(text: string): CivilDate | null {
     if (/\bexp\b/i.test(prefix) || nearWord(prefix, EXPIRY_WORDS)) return read.date;
   }
   return null;
+}
+
+const dateKey = (date: CivilDate) => `${date.year}-${date.month}-${date.day}`;
+
+function labeledExpiry(text: string): {
+  dates: CivilDate[];
+  monthKeys: Set<string>;
+  broken: boolean;
+  truncated: boolean;
+  ambiguous: boolean;
+} {
+  const dates: CivilDate[] = [];
+  const monthKeys = new Set<string>();
+  let broken = false;
+  let truncated = false;
+  let ambiguous = false;
+  const re = new RegExp(EXPIRY_LABEL.source, EXPIRY_LABEL.flags);
+  for (const match of text.matchAll(re)) {
+    const read = parseExpiryAfter(text, (match.index ?? 0) + match[0].length);
+    if (!read) broken = true;
+    else if (read.kind === 'ambiguous') ambiguous = true;
+    else if (read.kind === 'day' && read.truncated) truncated = true;
+    else {
+      dates.push(read.date);
+      if (read.kind === 'month') monthKeys.add(dateKey(read.date));
+    }
+  }
+  return { dates: uniqueDates(dates), monthKeys, broken, truncated, ambiguous };
 }
 
 const UNCONFIRMED_DATE = {
@@ -222,8 +254,8 @@ function shelfPhrase(shelf: ShelfLife): string {
 }
 
 function expiryCopy(expiry: ExpiryInfo): { titleZh: string; titleEn: string; speechZh: string; speechEn: string } {
-  const whenZh = formatDate(expiry.date, 'zh');
-  const whenEn = formatDate(expiry.date, 'en');
+  const whenZh = formatExpiryDate(expiry.date, expiry.precision, 'zh');
+  const whenEn = formatExpiryDate(expiry.date, expiry.precision, 'en');
   const sourceZh =
     expiry.source === 'computed' && expiry.production
       ? `这是用生产日期${formatDate(expiry.production, 'zh')}加上保质期${expiry.shelfText}推算的，不是包装上单独印的到期日。`
@@ -233,6 +265,14 @@ function expiryCopy(expiry: ExpiryInfo): { titleZh: string; titleEn: string; spe
       ? `Computed from a production date of ${formatDate(expiry.production, 'en')} plus ${expiry.shelfText} of shelf life. The package did not print this expiry by itself.`
       : 'This is the expiry printed on the package.';
 
+  if (expiry.precision === 'month' && expiry.days >= 0) {
+    return {
+      titleZh: '本月到期',
+      titleEn: 'Expires this month',
+      speechZh: `本月到期。包装只印了月份，到期是${whenZh}。请尽快确认。`,
+      speechEn: `This expires this month. The pack prints only the month: ${whenEn}. Please check soon.`,
+    };
+  }
   if (expiry.days < 0) {
     return {
       titleZh: '已过期',
@@ -318,7 +358,7 @@ export function analyzeLabel(
     return empty;
   }
 
-  const explicit = labeledDates(text, EXPIRY_LABEL);
+  const explicit = labeledExpiry(text);
   const production = labeledDates(text, PRODUCTION_LABEL);
   const shelf = parseShelfLife(text);
   const notes: Note[] = [];
@@ -335,12 +375,16 @@ export function analyzeLabel(
     });
   } else if (explicit.dates.length === 1) {
     const date = explicit.dates[0];
+    const month = explicit.monthKeys.has(dateKey(date));
+    // A month-only expiry in the current month may be a cut-off day, so it is always "due".
+    const thisMonth = month && date.year === options.today.year && date.month === options.today.month;
     expiry = {
       date,
-      status: expiryStatus(date, options.today),
+      status: thisMonth ? 'soon' : expiryStatus(date, options.today),
       days: daysBetween(date, options.today),
       source: 'explicit',
       confidence: 'high',
+      precision: explicit.monthKeys.has(dateKey(date)) ? 'month' : 'day',
     };
     if (production.dates.length === 1 && shelf) {
       const computed = applyShelfLife(production.dates[0], shelf);
@@ -364,9 +408,15 @@ export function analyzeLabel(
       days: daysBetween(date, options.today),
       source: 'computed',
       confidence: 'high',
+      precision: 'day',
       production: production.dates[0],
       shelfText: shelfPhrase(shelf),
     };
+  } else if (explicit.ambiguous) {
+    notes.push({
+      zh: '到期日写法有歧义，分不清日和月，我不判断是否过期。',
+      en: 'The expiry date is ambiguous between day and month, so I will not decide whether it is expired.',
+    });
   } else if (explicit.broken) {
     notes.push({
       zh: '看到了有效期字样，但日期没读全。我不判断是否过期。',
@@ -397,7 +447,7 @@ export function analyzeLabel(
   const title = titleFrom(text);
   const paragraphs = paragraphsOf(text);
 
-  if (!expiry && !unconfirmed && !explicit.dates.length && !production.dates.length && LOW_CONFIDENCE_KINDS.has(kind)) {
+  if (!expiry && !unconfirmed && !explicit.ambiguous && !explicit.dates.length && !production.dates.length && LOW_CONFIDENCE_KINDS.has(kind)) {
     const guess = lowConfidenceExpiry(text);
     if (guess) {
       expiry = {
@@ -406,6 +456,7 @@ export function analyzeLabel(
         days: daysBetween(guess, options.today),
         source: 'explicit',
         confidence: 'low',
+        precision: 'day',
       };
       const at = notes.findIndex((note) => note.zh.includes('日期没读全'));
       if (at >= 0) notes.splice(at, 1);
@@ -521,8 +572,9 @@ export function analyzeLabel(
   if (expiry && expiry.confidence === 'low') {
     push('expiry', '到期日', 'Expiry', `${formatDate(expiry.date, 'zh')}，日期不确定`);
   } else if (expiry) {
-    const statusZh = expiry.status === 'expired' ? '已过期' : expiry.status === 'soon' ? '7天内到期' : '未过期';
-    push('expiry', '到期日', 'Expiry', `${formatDate(expiry.date, 'zh')}，${statusZh}`);
+    const statusZh =
+      expiry.status === 'expired' ? '已过期' : expiry.status === 'soon' ? (expiry.precision === 'month' ? '本月到期' : '7天内到期') : '未过期';
+    push('expiry', '到期日', 'Expiry', `${formatExpiryDate(expiry.date, expiry.precision, 'zh')}，${statusZh}`);
   }
   if (presentAllergens.length) {
     push('allergens', '读到的过敏原词', 'Allergen words read', presentAllergens.map((hit) => hit.zh).join('、'));
