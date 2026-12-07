@@ -123,20 +123,53 @@ export function applyShelfLife(production: CivilDate, shelf: ShelfLife): CivilDa
   return addMonths(production, shelf.amount);
 }
 
-export function findDates(text: string): CivilDate[] {
-  const found: CivilDate[] = [];
-  const re = /(\d{4})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?/g;
+const DATE_BODY = String.raw`(\d{4})\s*([年./-])\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})(\s*日)?`;
+
+export type DateRead = { date: CivilDate; truncated: boolean; index: number; length: number };
+
+/**
+ * A one-digit day at the end of an OCR line is often a cut-off two-digit day
+ * (`2026.12.1` read from `2026.12.14`). Such a read is marked `truncated` and
+ * must never be spoken as a date or turned into "expired".
+ */
+function readMatch(match: RegExpExecArray | RegExpMatchArray, text: string, offset: number): DateRead | null {
+  const date = { year: Number(match[1]), month: Number(match[3]), day: Number(match[4]) };
+  const dayRaw = match[4];
+  const hasRi = Boolean(match[5]);
+  const after = text.slice(offset + match[0].length);
+  const atLineEnd = /^[^\p{L}\p{N}\n]*(?:\n|$)/u.test(after);
+  const truncated = dayRaw.length === 1 && !hasRi && atLineEnd;
+  if (!isValidDate(date)) return null;
+  return { date, truncated, index: offset, length: match[0].length };
+}
+
+export function findDateReads(text: string): DateRead[] {
+  const out: DateRead[] = [];
+  const re = new RegExp(DATE_BODY, 'g');
   for (const match of text.matchAll(re)) {
-    const date = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
-    if (isValidDate(date)) found.push(date);
+    const read = readMatch(match, text, match.index ?? 0);
+    if (read) out.push(read);
   }
-  return found;
+  return out;
+}
+
+/** Full, confirmed dates only. Truncated reads are left out. */
+export function findDates(text: string): CivilDate[] {
+  return findDateReads(text)
+    .filter((read) => !read.truncated)
+    .map((read) => read.date);
+}
+
+export function parseDateReadAfter(text: string, index: number): DateRead | null {
+  const slice = text.slice(index, index + 40);
+  const lead = /^[\s:：]*/.exec(slice)?.[0].length ?? 0;
+  const re = new RegExp(`^${DATE_BODY}`);
+  const match = re.exec(slice.slice(lead));
+  if (!match) return null;
+  return readMatch(match, text, index + lead);
 }
 
 export function parseDateAfter(text: string, index: number): CivilDate | null {
-  const slice = text.slice(index, index + 40);
-  const match = /^[\s:：]*(\d{4})\s*[年./-]\s*(\d{1,2})\s*[月./-]\s*(\d{1,2})\s*日?/.exec(slice);
-  if (!match) return null;
-  const date = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
-  return isValidDate(date) ? date : null;
+  const read = parseDateReadAfter(text, index);
+  return read && !read.truncated ? read.date : null;
 }

@@ -6,7 +6,7 @@ import {
   expiryStatus,
   findDates,
   formatDate,
-  parseDateAfter,
+  parseDateReadAfter,
   parseShelfLife,
   sameDate,
   type CivilDate,
@@ -89,18 +89,28 @@ function uniqueDates(dates: CivilDate[]): CivilDate[] {
   return out;
 }
 
-function labeledDates(text: string, label: RegExp): { dates: CivilDate[]; broken: boolean } {
+function labeledDates(
+  text: string,
+  label: RegExp,
+): { dates: CivilDate[]; broken: boolean; truncated: boolean } {
   const dates: CivilDate[] = [];
   let broken = false;
+  let truncated = false;
   const re = new RegExp(label.source, label.flags);
   for (const match of text.matchAll(re)) {
     const start = match.index ?? 0;
-    const date = parseDateAfter(text, start + match[0].length);
-    if (date) dates.push(date);
+    const read = parseDateReadAfter(text, start + match[0].length);
+    if (read && !read.truncated) dates.push(read.date);
+    else if (read) truncated = true;
     else broken = true;
   }
-  return { dates: uniqueDates(dates), broken };
+  return { dates: uniqueDates(dates), broken, truncated };
 }
+
+const UNCONFIRMED_DATE = {
+  zh: '日期可能读不全，请确认。',
+  en: 'The date may be cut off. Please check it.',
+};
 
 function classify(text: string, prices: Price[]): DocKind {
   if (/用法用量|药品|药盒|国药准字|片剂|胶囊|软膏|非处方/.test(text) || /一次\d+[片粒].*一日\d+次/.test(text)) {
@@ -270,7 +280,11 @@ export function analyzeLabel(
   const notes: Note[] = [];
 
   let expiry: ExpiryInfo | null = null;
-  if (explicit.dates.length > 1) {
+  // A cut-off date is never spoken and never turned into "expired".
+  const unconfirmed = explicit.truncated || (production.truncated && !explicit.dates.length);
+  if (unconfirmed) {
+    // no expiry: the date may be cut off
+  } else if (explicit.dates.length > 1) {
     notes.push({
       zh: '读到多个不一样的到期日。我无法判断该用哪一个，所以不判断是否过期。',
       en: 'I read more than one expiry date and they disagree, so I will not decide whether it is expired.',
@@ -349,6 +363,16 @@ export function analyzeLabel(
   }
 
   const alerts: SafetyAlert[] = [];
+  if (unconfirmed) {
+    alerts.push({
+      id: 'date-unconfirmed',
+      severity: 'warning',
+      titleZh: '日期未确认',
+      titleEn: 'Date not confirmed',
+      speechZh: UNCONFIRMED_DATE.zh,
+      speechEn: UNCONFIRMED_DATE.en,
+    });
+  }
   if (expiry && expiry.status !== 'ok') {
     const copy = expiryCopy(expiry);
     alerts.push({
@@ -404,7 +428,7 @@ export function analyzeLabel(
       speechEn: `Same active ingredient. ${overlap.join(', ')}.`,
     });
   }
-  const rank = (id: string) => (id === 'expired' || id === 'soon' ? 0 : id === 'allergen' ? 1 : id === 'taking' ? 2 : id === 'same-ingredient' ? 3 : 4);
+  const rank = (id: string) => (id === 'expired' || id === 'soon' || id === 'date-unconfirmed' ? 0 : id === 'allergen' ? 1 : id === 'taking' ? 2 : id === 'same-ingredient' ? 3 : 4);
   alerts.sort((a, b) => rank(a.id) - rank(b.id));
 
   const fields: Field[] = [];
