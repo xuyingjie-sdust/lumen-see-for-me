@@ -1,0 +1,9 @@
+PP-OCRv5 mobile text detection and recognition models (det.onnx, rec.onnx, dict.txt)
+
+Copyright (c) PaddlePaddle Authors. Licensed under the Apache License, Version 2.0
+(see LICENSE-Apache-2.0.txt in this folder).
+Source: PaddleOCR, https://github.com/PaddlePaddle/PaddleOCR
+ONNX conversion: eSearch-OCR release 4.0.0, ppocr_v5_mobile.zip,
+https://github.com/xushengfeng/eSearch-OCR/releases/tag/4.0.0
+Files are renamed (ppocr_v5_mobile_det.onnx -> det.onnx, ppocr_v5_mobile_rec.onnx -> rec.onnx,
+ppocrv5_dict.txt -> dict.txt) and otherwise unmodified.

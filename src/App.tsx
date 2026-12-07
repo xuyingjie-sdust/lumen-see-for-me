@@ -241,6 +241,8 @@ export default function App() {
   /** PP-OCR reads the same photo after the first answer; only new alerts or a changed date are spoken. */
   async function secondRead(nextBlob: Blob, firstText: string, first: ReadResult) {
     const second = await recognizeSecond(nextBlob);
+    // observable state for the smoke test (scripts/ppocr-smoke.mjs): chars read by the second reader
+    document.documentElement.dataset.secondRead = String(second.trim().length);
     if (!second.trim() || blobRef.current !== nextBlob) return;
     const merged = joinPasses(firstText, second);
     const read = analyzeLabel(merged, { today: todayCivil(), allergies, medicines });
