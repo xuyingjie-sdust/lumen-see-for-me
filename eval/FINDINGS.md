@@ -1,5 +1,7 @@
 # Findings and proposed app fixes
 
+**Status (8 Dec, after the fixes on `main`):** items 0–5 and 7 are fixed in `src/` (commits `bbad79a`, `47a3d7b`, `af3c8b7`, `27eb4c6`, `9dce11a`, `9b768ea`, `40bb458`, `8a6ab6c`); 6 (stamps) is prototyped on branch `ppocr-wip`, not shipped; 8 and 9 are unchanged. Before/after numbers are in `RESULTS.md`. The text below is the original findings, written when `src/` had not been modified.
+
 `src/` was **not modified** by this evaluation (by instruction). Each item below was reproduced against the current app (merge `48b8095`, which includes `b6119da`) with `analyzeLabel` directly, and is backed by a number in `RESULTS.md`. Items that `b6119da` already fixed were dropped (its fuzzy OTC ingredient matching, danger-first speech and low-memory mode are not re-listed).
 
 Important context: `b6119da` changed speech order, model loading and OTC ingredient matching. It did **not** change the OCR→rules outputs measured here: `v1` (`04213ba`) and the current pipeline give identical allergen, expiry, strength and price results on all four sets. The accuracy numbers therefore describe both versions.

@@ -57,12 +57,13 @@ The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us
 
 ## Evaluation (measured, with the limits)
 
-We ran the real OCR + rules pipeline headless on 2,221 real photos from Open Food Facts and Wikimedia Commons, 500 synthetic degradations (low light, glare, tilt, cylinder warp, blur, finger occlusion, rendered stamps) and 324 AI-generated scenes with drawn labels. Report: `eval/RESULTS.md` in the repo; chart: `eval/results.png`.
+We ran the real OCR + rules pipeline headless on 2,221 real photos from Open Food Facts and Wikimedia Commons, 500 synthetic degradations (low light, glare, tilt, cylinder warp, blur, finger occlusion, rendered stamps) and 324 AI-generated scenes with drawn labels. The first run found defects, we fixed them, and we re-ran on the same OCR text. Report: `eval/RESULTS.md` in the repo; chart: `eval/results.png`.
 
-- Allergen recall on real photos is 58.1% (Wilson 95% CI 55.1–61.1, n=1,041). It is OCR-limited: Chinese 42%, English 61%. A keyword matcher on the same OCR text scores the same, so we do not claim better allergen detection than keywords.
-- On a clean printed label in a generated scene (synthetic), 77.5% of expiry dates are read exactly; 3.7% are wrong, almost all a dropped digit. We found and documented this safety bug rather than hiding it.
-- Dot-matrix, embossed and inkjet expiry stamps are not read at all (0 of 198, synthetic). English medicine strengths are not extracted yet. Both are in `eval/FINDINGS.md` with proposed fixes.
-- Danger output is the same in low-memory and full mode by construction. We timed the low-memory path: median 1.76 s from shutter to first alert on a server CPU.
+- Allergen recall on real photos is 58.4% after the fixes (Wilson 95% CI 55.4–61.4, n=1,041; 58.1% before). It is OCR-limited: Chinese 43%, English 61%. A keyword matcher on the same OCR text scores the same, so we do not claim better allergen detection than keywords.
+- Safety bug found and fixed: a cut-off date such as `2026.12.1` used to be read as a different date and, in 7 of 324 synthetic scenes, announced as "expired". Now the app says the date may be cut off and asks the user to check. Wrong expiry spoken fell from 3.7% [2.1–6.4] to 1.8% [0.9–4.0] (n=324, synthetic); false "expired" from 7 to 2.
+- English medicine strengths: real boxes 0/47 → 12/47 exact (25.5% [15.2–39.5]); synthetic scenes 45.1% → 81.2% (n=144). The price: 1.4% of food photos are now called medicine. Real menus with a price found: 1/59 → 27/59.
+- Dot-matrix, embossed and inkjet expiry stamps are still not read (0 of 198, synthetic). A PP-OCR prototype reads about 28% of rendered stamps in a partial run, but it is not in the app. We do not claim stamp reading.
+- Danger output is the same in low-memory and full mode by construction. We timed the low-memory path: median 1.72 s from shutter to first alert on a server CPU.
 - Honest limits: no photos from blind users, no real expiry-stamp photos, Open Food Facts labels have measured noise (74% agreement with our hand check), and the degradation and generated-scene sets are synthetic. A MiniMax vision model served as an independent second annotator.
 
 ## Failure case

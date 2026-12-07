@@ -192,22 +192,26 @@ Other limits: 开封后 N 天 is not a printed expiry. OCR mixes up similar char
 
 ## Evaluation
 
-We measured the OCR + rules pipeline on **2,221 real photos** (Open Food Facts and Wikimedia Commons, licences per image in `eval/manifest.jsonl`), plus **500 synthetic degradations** and **324 AI-generated scenes with drawn labels**. Full tables, definitions, failure cases and label-noise numbers: [`eval/RESULTS.md`](eval/RESULTS.md). Proposed fixes: [`eval/FINDINGS.md`](eval/FINDINGS.md). Wilson 95% intervals; per-cell n in the report.
+We measured the OCR + rules pipeline on **2,221 real photos** (Open Food Facts and Wikimedia Commons, licences per image in `eval/manifest.jsonl`), plus **500 synthetic degradations** and **324 AI-generated scenes with drawn labels**. The first run found defects; we fixed them and re-ran on the same cached OCR text, so the table compares the app before (`48b8095`) and after (current `main`). Full tables, definitions, failure cases and label-noise numbers: [`eval/RESULTS.md`](eval/RESULTS.md). Wilson 95% intervals; per-cell n in the report.
 
 ![Evaluation results](eval/results.png)
 
-| | result |
-|---|---|
-| Allergen recall, real photos (n=1,041 flags) | **58.1%** [55.1–61.1]; a keyword matcher on the same OCR text gets 59.1% |
-| Allergen recall, Chinese / English ingredient panels | 42.1% [34.8–49.7] / 61.1% [57.9–64.3] |
-| False allergen alerts (text-cleaned) | 1.5% [1.2–1.9] |
-| Time to first alert (OCR + rules), low-memory path | median 1.76 s [1.65–1.82], p90 4.5 s, headless on a server CPU |
-| Expiry date exact, clean printed label on a scene (synthetic, n=324) | 77.5% [72.6–81.7] |
-| Wrong expiry spoken (same synthetic scenes) | 3.7% [2.1–6.4]; 7 of 12 said "expired" wrongly because OCR cut a digit |
-| Dot-matrix / embossed / inkjet expiry stamps (synthetic, n=198) | **0 read**; laser-style stamps 17.7% |
-| English medicine strength (real n=47, synthetic n=52) | **not extracted** |
+| | before `48b8095` | after |
+|---|---|---|
+| Allergen recall, real photos (n=1,041 flags) | 58.1% [55.1–61.1] | **58.4%** [55.4–61.4]; a keyword matcher on the same OCR text gets 59.1% |
+| Chinese / English ingredient panels | 42.1% / 61.1% | 42.7% [35.4–50.3] (n=164) / 61.4% [58.1–64.5] (n=877) |
+| False allergen alerts (text-cleaned) | 1.5% [1.2–1.9] | 1.5% [1.2–1.9] |
+| Medicine strength exact, real boxes (n=47) | 0.0% [0.0–7.6] | 25.5% [15.2–39.5] |
+| Medicine strength exact, synthetic scenes (n=144) | 45.1% [37.2–53.3] | 81.2% [74.1–86.8] |
+| Menu prices found, real menus (n=59) | 1.7% [0.3–9.0] | 45.8% [33.7–58.3] |
+| Food photos wrongly called medicine (n=2,042) | 0.0% [0.0–0.2] | 1.4% [1.0–2.0] (cost of the English medicine cues) |
+| Expiry date exact, scenes (synthetic, n=324) | 77.5% [72.6–81.7] | 81.8% [77.2–85.6] |
+| Wrong expiry spoken, same scenes | 3.7% [2.1–6.4] | 1.8% [0.9–4.0]; false "expired" 7 → 2 of 324 |
+| Dot-matrix / embossed / inkjet stamps read (synthetic, n=198) | 0 | **0**; not shipped, a prototype is on branch `ppocr-wip` |
+| Time to first alert (OCR + rules), low-memory path | median 1.76 s [1.65–1.82] | median 1.72 s [1.63–1.78], p90 4.3 s, headless on a server CPU |
+| `analyzeLabel` rules stage, median | 58 ms | 2.5 ms |
 
-What this means: on real photos the limit is OCR quality (median ingredient character error 0.48; Chinese 0.71), not the rules; the app's value over keywords is the date and unit logic and refusing to guess, and it is weaker than keywords on English dosage and prices. Danger output is identical in low-memory and full mode, because the caption model cannot change alerts; only the low-memory path was timed. The synthetic sets are **synthetic degradations**, not real photos, and Open Food Facts has no expiry-stamp ground truth, so expiry numbers come only from synthetic images. OFF allergen tags are noisy (74% image-level agreement with our hand check of 35 packs), so we report recall against the tags and false alerts against text-cleaned truth. A MiniMax vision model was used as a second annotator and as an image generator (`eval/minimax/`).
+What changed: a cut-off date (`2026.12.1` for `2026.12.14`) is now spoken as "日期可能读不全，请确认" and never as "expired"; one full date after a garbled label word is spoken as "日期不确定"; English and European medicine boxes, `mg/mcg/µg/g/ml/IU` strengths, month-only and `dd.mm.yyyy` expiries, `$ € £` prices and traditional Chinese allergen words are read; a second OCR pass runs only when the first read little ingredient text. What did not change: on real photos the limit is OCR quality (median ingredient character error 0.48; Chinese 0.71), so allergen recall stays near 58% and the app is not better than keywords at allergens. Its value over keywords is the date and unit logic and refusing to guess. The synthetic sets are **synthetic degradations**, not real photos, and Open Food Facts has no expiry-stamp ground truth, so expiry numbers come only from synthetic images. Danger output is identical in low-memory and full mode, because the caption model cannot change alerts; only the low-memory path was timed. OFF allergen tags are noisy (74% image-level agreement with our hand check of 35 packs), so we report recall against the tags and false alerts against text-cleaned truth. A MiniMax vision model was used as a second annotator and as an image generator (`eval/minimax/`).
 
 ## Accessibility
 

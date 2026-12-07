@@ -4,12 +4,13 @@ import os, re, json
 H = os.path.dirname(os.path.abspath(__file__))
 t = open(os.path.join(H, 'RESULTS.template.md')).read()
 tables = open(os.path.join(H, 'out', 'tables.md')).read()
-blocks = re.split(r'\n(?=\*\*)', tables)
+tables_main_part, _, ba = tables.partition('<!-- BEFORE_AFTER -->')
+blocks = re.split(r'\n(?=\*\*)', tables_main_part)
 def pick(pred): return '\n'.join(b for b in blocks if pred(b))
 main = pick(lambda b: any(k in b[:80] for k in ('Real photos', 'Food ingredient', 'Food front', 'Medicine boxes', 'Menus')))
 hard = pick(lambda b: any(k in b[:80] for k in ('Synthetic degradations', 'Stamp style', 'by degradation')))
 mm = pick(lambda b: 'MiniMax-scene' in b[:80])
-t = t.replace('<!--TABLES_MAIN-->', main).replace('<!--TABLES_HARD-->', hard).replace('<!--TABLES_MM-->', mm)
+t = t.replace('<!--BEFORE_AFTER-->', ba.strip()).replace('<!--TABLES_MAIN-->', main).replace('<!--TABLES_HARD-->', hard).replace('<!--TABLES_MM-->', mm)
 t = t.replace('<!--MINIMAX_SUMMARY-->', open(os.path.join(H, 'minimax', 'SUMMARY.md')).read().replace('\n### ', '\n#### ').replace('### A.', '#### A.'))
 c = json.load(open(os.path.join(H, 'minimax', 'compare.json')))['off']
 noise = (f"- **Second annotator** (`minimax/`): MiniMax-M3.1-Flash labelled a random sample of **{c['n_parsed']}** OFF ingredient panels. Allergen-flag agreement OFF vs MiniMax: κ = {c['off_vs_minimax']['kappa']} "

@@ -7,8 +7,8 @@ import matplotlib.pyplot as plt
 plt.rcParams['font.family'] = ['DejaVu Sans']
 HERE = os.path.dirname(os.path.abspath(__file__))
 M = json.load(open(os.path.join(HERE, 'out', 'metrics.json')))['variants']
-COL = {'baseline': '#9aa0a6', 'pipeline': '#1a73e8', 'sparse': '#34a853'}
-NAME = {'baseline': 'Baseline: raw OCR + naive keywords', 'pipeline': 'Lumen (current app, low-memory mode)', 'sparse': 'Lumen + proposed 2nd OCR pass (eval-only)'}
+COL = {'baseline': '#9aa0a6', 'pipeline': '#1a73e8', 'v2': '#34a853'}
+NAME = {'baseline': 'Baseline: raw OCR + naive keywords', 'pipeline': 'Before: Lumen 48b8095', 'v2': 'After: Lumen current main'}
 
 def get(v, g, k):
     x = M.get(v, {}).get(g, {}).get(k)
@@ -37,20 +37,20 @@ panel(axes[0], f'Real photos (Open Food Facts + Wikimedia Commons, n={n("main")}
     ('Medicine box\nrecognised', 'cat:medicine', 'isMed'),
     ('Strength\nexact', 'cat:medicine', 'strengthExact'),
     ('Menu\nrecognised', 'cat:menu', 'isMenu'),
-], ['baseline', 'pipeline', 'sparse'], 'main')
+], ['baseline', 'pipeline', 'v2'], 'main')
 panel(axes[1], f'Synthetic degradations + rendered stamps (n={n("hard")})', [
     ('Allergen\nrecall', 'all', 'dangerRecall'),
     ('Expiry date\nexact', 'kind:stamp', 'expiryExact'),
     ('Expired/soon\nalert', 'kind:stamp', 'expiryAlert'),
     ('Wrong date\nspoken ↓', 'kind:stamp', 'wrongDate'),
-], [v for v in ('baseline', 'pipeline', 'sparse') if f'hard-{v}' in M], 'hard')
+], [v for v in ('baseline', 'pipeline', 'v2') if f'hard-{v}' in M], 'hard')
 panel(axes[2], f'MiniMax image-01 scenes + drawn labels (synthetic, n={n("mm")})', [
     ('Allergen\nrecall', 'all', 'dangerRecall'),
     ('Expiry date\nexact', 'all', 'expiryExact'),
     ('Expired/soon\nalert', 'all', 'expiryAlert'),
     ('Strength\nexact', 'cat:medicine', 'strengthExact'),
     ('Wrong date\nspoken ↓', 'all', 'wrongDate'),
-], [v for v in ('baseline', 'pipeline', 'sparse') if f'mm-{v}' in M], 'mm')
+], [v for v in ('baseline', 'pipeline', 'v2') if f'mm-{v}' in M], 'mm')
 h, l = axes[1].get_legend_handles_labels()
 fig.legend(h, l, loc='lower center', ncol=3, fontsize=9, frameon=False)
 fig.suptitle('Lumen evaluation. Error bars: Wilson 95% CI. Left: real photos. Middle and right: synthetic degradations / drawn labels, not real photos. ↓ = lower is better.', fontsize=11)
