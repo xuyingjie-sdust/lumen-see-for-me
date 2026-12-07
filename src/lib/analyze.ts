@@ -26,6 +26,7 @@ import {
   extractStrengths,
   priceText,
   hasMedicineCue,
+  looksLikeFoodPanel,
   normalizeOcr,
   signalCount,
   type Hazard,
@@ -186,13 +187,21 @@ const UNCONFIRMED_DATE = {
   en: 'The date may be cut off. Please check it.',
 };
 
-function classify(text: string, prices: Price[], knownDrug: boolean): DocKind {
+/** Drug-list names that are also food additives or nutrients; printed on food, they say nothing about medicine. */
+const FOOD_ALSO =
+  /vitamin|calci|iron|zinc|magnes|potass|sodium|niacin|ribofla|thiamin|folic|omega|glycer|dextrose|glucose|urea|bacillus|lactobac|carboxymethyl|citric|ascorb|维生素|钙|铁|锌|镁|钾|钠|叶酸|葡萄糖|益生菌/i;
+
+function classify(text: string, prices: Price[], knownDrug: boolean, anyDrugName: boolean): DocKind {
   if (/用法用量|药品|药盒|国药准字|片剂|胶囊|软膏|非处方/.test(text) || /一次\d+[片粒].*一日\d+次/.test(text)) {
     return 'medicine';
   }
   if (/配料|营养成分|过敏原/.test(text)) return 'nutrition';
   if (hasMedicineCue(text, knownDrug)) return 'medicine';
-  if (knownDrug && /片|胶囊|颗粒|口服液|丸|规格/.test(text)) return 'medicine';
+  if (!looksLikeFoodPanel(text)) {
+    // Chinese box words; a nutrient-type name (维生素C) needs the stronger 规格/用法 words
+    if (knownDrug && /片剂|[^薯脆]片\s*$|胶囊|颗粒|口服液|规格|用法/m.test(text)) return 'medicine';
+    if (anyDrugName && /规格|用法用量|片剂/.test(text)) return 'medicine';
+  }
   if (/尊敬的|此致|第一段|敬礼/.test(text)) return 'letter';
   if (/公交|开往|首班|末班/.test(text)) return 'sign';
   if (prices.length >= 2 || /菜单/.test(text)) return 'menu';
@@ -442,8 +451,9 @@ export function analyzeLabel(
   const hazards = extractHazards(text);
   const compactText = normalizeToken(text);
   // a drug name printed in full, not a fuzzy OCR near-miss
-  const knownDrug = matchIngredients(text).some((hit) => compactText.includes(normalizeToken(hit.via)));
-  const kind = classify(text, prices, knownDrug);
+  const printedDrugs = matchIngredients(text).filter((hit) => compactText.includes(normalizeToken(hit.via)));
+  const knownDrug = printedDrugs.some((hit) => hit.via.length >= 4 && !FOOD_ALSO.test(hit.via));
+  const kind = classify(text, prices, knownDrug, printedDrugs.length > 0);
   const title = titleFrom(text);
   const paragraphs = paragraphsOf(text);
 

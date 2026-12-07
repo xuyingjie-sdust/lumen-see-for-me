@@ -61,15 +61,35 @@ export function extractStrengths(text: string): string[] {
   return found;
 }
 
-const EN_MEDICINE = /\b(?:tablets?|capsules?|caplets?|softgels?|lozenges?|dosage|dose|tabletten?|filmtabletten|kapseln?|comprim[ée]s?|g[ée]lules?)\b|\btake\s+\d/i;
+const DOSAGE_FORM =
+  /\b(?:tablets?|capsules?|caplets?|softgels?|lozenges?|tabletten?|filmtabletten|kapseln?|comprim[ée]s?|g[ée]lules?|ampoules?|suppositor(?:y|ies)|zäpfchen)\b/i;
+const DOSING =
+  /\btake\s+\d|\btake\s*[1lI|]\s*(?:tablets?|capsules?|caplets?)|\b(?:dosage|dose|directions|swallow|chew|dissolve|apply|einnehmen|einnahme|posologie|every\s+\d+\s*hours?|\d\s*times?\s+(?:a|per)\s+day|once\s+daily|twice\s+daily)\b|packungsbeilage|arzneimittel|rx only|\bnotice\b/i;
+/** Pack wording: a count or strength next to the dosage form ("28 Tablets", "500 mg Capsules"). */
+const PACK =
+  /\b\d+\s*(?:mg\s+|film[\s-]?coated\s+|coated\s+)?(?:tablets?|capsules?|caplets?|tabletten|filmtabletten|kapseln|comprim[ée]s)\b|\beach\s+(?:tablet|capsule)\s+contains|\bmg\s+(?:tablets?|capsules?)\b|comprim[ée]s?\s+pellicul|\b(?:tablets?|capsules?|tabletten|kapseln)\s+\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|g)\b|\boral\s+use\b|\b(?:tablets?|capsules?)\s+(?:bp|usp)\b/i;
 const NUTRITION =
-  /ingredients?|nutrition|energy|kcal|\bkj\b|sugars?|protein|\bfat\b|zutaten|ingr[ée]dients|nrv|per\s?100|每\s?100|配料|营养|能量|蛋白|脂肪|碳水|钠/i;
+  /ingredients?|nutrition|supplement\s*facts|serving|energy|kcal|\bkj\b|sugars?|protein|\bfat\b|zutaten|ingr[ée]dients|ingredientes|nrv|per\s?100|每\s?100|配料|原料|营养|能量|蛋白|脂肪|碳水|钠/i;
 const STRENGTH_CUE = /\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|μg|iu|mikrogramm|micrograms?)\b/i;
 
-/** English and European medicine words, or a strength on a label that is not a food panel. */
+/** Food and supplement panels: ingredient, nutrition or serving words. Never classed as medicine by soft cues. */
+export function looksLikeFoodPanel(text: string): boolean {
+  return NUTRITION.test(text);
+}
+
+/**
+ * English and European medicine boxes: a dosage form or a strength, together with a dosing
+ * word (take 1, dosage, directions, Einnahme) or a fully printed drug name, and no ingredient,
+ * nutrition or supplement-facts words.
+ */
 export function hasMedicineCue(text: string, knownDrug = false): boolean {
-  if (EN_MEDICINE.test(text)) return true;
-  return knownDrug && STRENGTH_CUE.test(text) && !NUTRITION.test(text);
+  if (NUTRITION.test(text)) return false;
+  const form = DOSAGE_FORM.test(text);
+  const strength = STRENGTH_CUE.test(text);
+  if ((form || strength) && DOSING.test(text)) return true;
+  if (PACK.test(text)) return true;
+  // without a dosing word, a dosage form or strength must come with a fully printed drug name
+  return knownDrug && (form || strength);
 }
 
 const DOSAGE_RES = [

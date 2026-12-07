@@ -10,3 +10,10 @@ Started 8 Dec 03:12 HKT. Each step commits and pushes.
 - model files: eSearch-OCR release 4.0.0 `ppocr_v5_mobile.zip` -> public/models/ppocr/{det.onnx,rec.onnx,dict.txt} (4.7 MB + 16.5 MB + 74 KB). Local copy /tmp/eso/m_ppocr_v5_mobile.
 - eval runner: /workspace/lumen-fixes/eso_eval.mjs <set> v5 all <shard> <nshards> (TAG=_sN env), resumable; writes eval/out/<set>-ppv5<TAG>_raw.jsonl; images capped at 1600 px like the app.
 - partial: hard stamps 160/260 done (tess 6/160 exact, tess+pp 44/160).
+
+## Step 1 done (food→medicine regression), Dec 9
+- extract.ts `hasMedicineCue`: false if any ingredient/nutrition/supplement-facts/serving cue; else true if (dosage form or strength) + dosing word, or pack wording ("28 Tablets", "500 mg Capsules", "Tablets 200 mg", "each tablet contains", "oral use"), or knownDrug + form/strength.
+- analyze.ts: knownDrug ignores nutrient-type names (FOOD_ALSO: vitamin, calcium, iron, ...); a nutrient name still counts with 规格/用法用量/片剂. Chinese cue no longer fires on a bare 片 (薯片/脆片).
+- Real set (main, cached pipeline OCR): food→medicine 29/2042 → 2/2042 (both are tablet supplements); medicine recognised 32/111 → 29/111. mm: no kind/expiry change except none (0 diffs vs before the edit).
+- Caveat: the cues were tuned while looking at these same real photos.
+- Next: step 2, PP-OCR real-set run: `cd /tmp/eso && TAG=_sN /workspace/lumen-fixes/runshard.sh main v5 all N 6`.

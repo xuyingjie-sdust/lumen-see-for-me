@@ -37,4 +37,22 @@ describe('English medicine labels', () => {
     expect(read(text).kind).not.toBe('medicine');
     expect(field(text, 'spec')).toBeNull();
   });
+
+  it('does not call a supplement-facts panel with capsules a medicine', () => {
+    const text = 'Supplement Facts\nServing Size 2 Capsules\nVitamin C 500 mg\nTake 2 capsules daily';
+    expect(hasMedicineCue(text)).toBe(false);
+    expect(read(text).kind).not.toBe('medicine');
+  });
+
+  it('does not call a drink with mg per 100 ml a medicine', () => {
+    expect(read('维生素C饮料\n每100mL 含维生素C 21 mg\n配料：水，白砂糖').kind).not.toBe('medicine');
+    expect(read('Vitamin C 21 mg/100 ml\nchew 1 gummy\nEnergy 40 kcal').kind).not.toBe('medicine');
+  });
+
+  it('needs a dosing word or pack wording next to a bare strength', () => {
+    expect(hasMedicineCue('Batch 12 mg lot 7')).toBe(false);
+    expect(hasMedicineCue('Codeine Phosphate 60 mg Tablets')).toBe(true);
+    expect(hasMedicineCue('Flucloxacillin 500 mg\nCapsules BP')).toBe(true);
+    expect(hasMedicineCue('Paracetamol 500 mg\nDosage: 1-2 every 4 hours')).toBe(true);
+  });
 });
