@@ -120,6 +120,8 @@ function scoreRow(row) {
   if (t.ingredients_text) s.cer = cer(t.ingredients_text, row.text);
   if (t.name) s.nameCer = cer(t.name, row.text);
   if (rec.category === 'medicine') s.isMed = p.kind === 'medicine';
+  else if (rec.category && rec.category.startsWith('food')) s.notMed = p.kind === 'medicine'; // food called medicine (lower is better)
+  if (row.second_pass !== undefined) s.secondPass = row.second_pass;
   if (t.strength) {
     s.strengthInText = normDose(row.text).includes(normDose(t.strength));
     const want = numeric(t.strength);
@@ -134,8 +136,17 @@ function scoreRow(row) {
   if (t.expiry) {
     s.expiryExact = p.expiry === t.expiry;
     s.wrongDate = !!p.expiry && p.expiry !== t.expiry;
+    // a wrong date spoken as certain (not prefixed 日期不确定); v1/pipeline have no confidence field = certain
+    s.wrongDateConfident = s.wrongDate && p.expiryConfidence !== 'low';
+    s.falseExpired = t.status !== 'expired' && p.alerts.includes('expired');
+    s.lowConfidence = p.expiryConfidence === 'low';
+    s.monthOnly = p.expiryPrecision === 'month';
     s.statusTruth = t.status;
-    if (t.status !== 'ok') s.expiryAlert = p.alerts.includes(t.status) || p.alerts.includes('expired') || p.alerts.includes('soon');
+    if (t.status !== 'ok') {
+      s.expiryAlert = p.alerts.includes(t.status) || p.alerts.includes('expired') || p.alerts.includes('soon');
+      // also counts the cautious warnings: 日期不确定 / 日期可能读不全
+      s.expiryOrCheckAlert = s.expiryAlert || p.alerts.includes('date-uncertain') || p.alerts.includes('date-unconfirmed');
+    }
     else s.falseExpiryAlert = p.alerts.includes('expired') || p.alerts.includes('soon');
     s.style = t.style;
   }
@@ -165,7 +176,7 @@ function aggregate(rows) {
   const ncers = rows.map((r) => r.nameCer).filter((x) => x != null);
   if (ncers.length) { a.nameCerMedian = bootstrap(ncers, 'median'); a.nameFound = wilson(ncers.filter((x) => x <= 0.2).length, ncers.length); }
   const prop = (key) => { const xs = rows.filter((r) => r[key] !== undefined && r[key] !== null); return xs.length ? wilson(xs.filter((r) => r[key]).length, xs.length) : undefined; };
-  for (const key of ['isMed', 'strengthInText', 'strengthExact', 'isMenu', 'priceFound', 'expiryExact', 'wrongDate', 'expiryAlert', 'falseExpiryAlert', 'doseExact', 'yolo']) {
+  for (const key of ['isMed', 'notMed', 'strengthInText', 'strengthExact', 'isMenu', 'priceFound', 'expiryExact', 'wrongDate', 'wrongDateConfident', 'falseExpired', 'lowConfidence', 'monthOnly', 'expiryAlert', 'expiryOrCheckAlert', 'falseExpiryAlert', 'doseExact', 'yolo', 'secondPass']) {
     const v = prop(key);
     if (v) a[key] = v;
   }
@@ -177,7 +188,7 @@ function aggregate(rows) {
 const groupBy = (rows, f) => rows.reduce((m, r) => { const k = f(r); (m[k] ??= []).push(r); return m; }, {});
 const metrics = { generated: new Date().toISOString(), variants: {} };
 for (const set of ['main', 'hard', 'mm']) {
-  for (const variant of ['baseline', 'v1', 'pipeline', 'prep', 'sparse']) {
+  for (const variant of ['baseline', 'v1', 'pipeline', 'prep', 'sparse', 'v2', 'ppocr', 'tesspp']) {
     const rows = readJsonl(resolve(here, 'out', `${set}-${variant}.jsonl`)).map(scoreRow).filter(Boolean);
     if (!rows.length) continue;
     const key = `${set}-${variant}`;

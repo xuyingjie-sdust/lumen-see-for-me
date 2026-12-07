@@ -161,9 +161,16 @@ async function makeWorker() {
 }
 
 const pipelineOcr = new Map();
-if (VARIANT === 'baseline' || VARIANT === 'sparse' || VARIANT === 'v2' || args.reuse) {
+if (VARIANT === 'baseline' || VARIANT === 'sparse' || VARIANT === 'v2' || VARIANT === 'tesspp' || args.reuse) {
   const p = resolve(here, 'out', `${SET}-pipeline.jsonl`);
   if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }
+}
+// ppocr / tesspp: PP-OCRv3 (RapidOCR ONNX) text from out/<set>-ppocr_raw.jsonl (eval-only, /workspace/lumen-fixes/ppocr_eval.py)
+const ppOcr = new Map();
+if (VARIANT === 'ppocr' || VARIANT === 'tesspp') {
+  const p = resolve(here, 'out', `${SET}-ppocr_raw.jsonl`);
+  if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) ppOcr.set(j.id, j); }
+  if (VARIANT === 'tesspp' && !pipelineOcr.size) throw new Error('tesspp needs out/<set>-pipeline.jsonl');
 }
 const sparseOcr = new Map();
 if (VARIANT === 'v2') {
@@ -194,7 +201,12 @@ async function main() {
         let text, ocrMs, conf;
         let secondPass = false;
         const cached = pipelineOcr.get(rec.id);
-        if (VARIANT === 'v2') {
+        if (VARIANT === 'ppocr' || VARIANT === 'tesspp') {
+          const pp = ppOcr.get(rec.id);
+          if (!pp) throw new Error('no ppocr text');
+          if (VARIANT === 'ppocr') ({ text, ocrMs, conf } = { text: pp.text, ocrMs: pp.ms, conf: null });
+          else ({ text, ocrMs, conf } = { text: `${cached.text}\n${pp.text}`, ocrMs: cached.ocr_ms + pp.ms, conf: cached.conf });
+        } else if (VARIANT === 'v2') {
           let first = cached;
           if (!first) {
             await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
