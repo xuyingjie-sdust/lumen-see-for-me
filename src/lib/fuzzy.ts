@@ -32,10 +32,8 @@ export function normalizeToken(value: string): string {
     .replace(/1/g, 'l');
 }
 
-/** True when two names are the same drug under typical OCR noise. */
-export function fuzzyNameMatch(hay: string, needle: string): boolean {
-  const left = normalizeToken(hay);
-  const right = normalizeToken(needle);
+/** Same as fuzzyNameMatch, for strings already passed through normalizeToken. */
+export function fuzzyNormalizedMatch(left: string, right: string): boolean {
   if (right.length < 2 || left.length < 2) return false;
   if (left === right) return true;
   if (Math.abs(left.length - right.length) > 1) return false;
@@ -44,4 +42,9 @@ export function fuzzyNameMatch(hay: string, needle: string): boolean {
   const limit = n >= 8 ? 2 : 1;
   const distance = levenshtein(left, right);
   return distance <= limit && distance / n <= 0.34;
+}
+
+/** True when two names are the same drug under typical OCR noise. */
+export function fuzzyNameMatch(hay: string, needle: string): boolean {
+  return fuzzyNormalizedMatch(normalizeToken(hay), normalizeToken(needle));
 }
