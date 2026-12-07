@@ -282,7 +282,7 @@ async function main() {
     }
   }
   await Promise.all(workers.map(lane));
-  await Promise.all(workers.map((w) => w.terminate()));
+  await Promise.all(workers.map((w) => w?.terminate()));
   console.log('done', outFile);
 }
 await main();
