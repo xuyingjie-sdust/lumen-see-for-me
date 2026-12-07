@@ -256,7 +256,7 @@ export default function App() {
     say(update);
   }
 
-  async function useSample(sample: Sample) {
+  async function playSample(sample: Sample) {
     setActiveSample(sample.id);
     setCameraError('');
     const response = await fetch(sampleUrl(sample.file));
@@ -653,7 +653,7 @@ export default function App() {
                     type="button"
                     className="btn sample"
                     aria-pressed={activeSample === sample.id}
-                    onClick={() => void useSample(sample)}
+                    onClick={() => void playSample(sample)}
                   >
                     <img src={sampleUrl(sample.file)} alt="" />
                     <span>
