@@ -29,9 +29,13 @@ describe('safety alerts come first', () => {
     expect(result.disclaimerZh).toContain('不是用药建议');
     const speech = result.speechZh;
     expect(speech.startsWith('安全提醒')).toBe(true);
-    expect(speech.indexOf('7天内')).toBeLessThan(speech.indexOf('一次2片'));
-    expect(speech.indexOf('一次2片')).toBeLessThan(speech.indexOf('不是用药建议'));
-    expect(speech.indexOf('不是用药建议')).toBeLessThan(speech.indexOf('安稳片'));
+    expect(speech.indexOf('7天内')).toBeLessThan(speech.indexOf('安稳片'));
+    expect(speech.indexOf('安稳片')).toBeLessThan(speech.indexOf('一次2片'));
+    expect(speech.indexOf('一次2片')).toBeLessThan(speech.indexOf('到期日，'));
+    expect(speech.indexOf('到期日，')).toBeLessThan(speech.indexOf('请遵医嘱'));
+    expect(speech).not.toContain('不是用药建议');
+    expect(result.speechFullZh.indexOf('请遵医嘱')).toBe(-1);
+    expect(result.speechFullZh.indexOf('一次2片')).toBeLessThan(result.speechFullZh.indexOf('不是用药建议'));
     expect(result.dosages).toEqual(expect.arrayContaining(['一次2片,一日3次']));
   });
 
@@ -121,6 +125,26 @@ describe('safety alerts come first', () => {
     expect(result.alerts).toEqual([]);
     expect(result.speechZh.startsWith('安全提醒')).toBe(false);
   });
+
+  it('warns when another brand shares an ingredient with a saved medicine', () => {
+    const result = analyzeLabel('品名：芬必得\n用法用量：一次1粒', {
+      today: TODAY,
+      allergies: [],
+      medicines: ['布洛芬'],
+    });
+    expect(result.alerts.map((alert) => alert.id)).toEqual(['same-ingredient']);
+    const speech = result.speechZh;
+    expect(speech.indexOf('有效成分相同')).toBeLessThan(speech.indexOf('芬必得'));
+    expect(speech.indexOf('芬必得')).toBeLessThan(speech.indexOf('请遵医嘱'));
+    expect(speech).not.toContain('不是用药建议');
+    expect(result.speechFullZh).toContain('不是用药建议');
+  });
+
+  it('matches a fish-oil ingredient against a fish allergy', () => {
+    const result = analyzeLabel('品名：鱼油', { today: TODAY, allergies: ['fish'], medicines: [] });
+    expect(result.matchedAllergens.map((hit) => hit.id)).toContain('fish');
+    expect(result.speechZh.indexOf('过敏原')).toBeLessThan(result.speechZh.indexOf('鱼油'));
+  });
 });
 
 describe('follow-up answers stay inside the extracted text', () => {
@@ -174,6 +198,6 @@ describe('allergen list', () => {
     });
     expect(result.alerts.some((alert) => alert.id === 'taking')).toBe(true);
     expect(result.speechZh.indexOf('在用药')).toBeLessThan(result.speechZh.indexOf('一次1片'));
-    expect(result.speechZh.indexOf('一次1片')).toBeLessThan(result.speechZh.lastIndexOf('安稳片'));
+    expect(result.speechZh.indexOf('安稳片')).toBeLessThan(result.speechZh.indexOf('一次1片'));
   });
 });

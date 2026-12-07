@@ -30,7 +30,15 @@ Those three are useful products. They need an account or an install, and the pic
 3. Listen. If there is a safety alert, it is the first thing spoken and the first thing on the page.
 4. Ask a follow-up by voice or by typing: “什么时候过期？”, “有花生吗？”, “怎么吃？”, “读第二段”, “多少钱？”.
 
-Medicine boxes always get this sentence, after any alert and before the dose: “这不是用药建议。请以包装原文为准，并咨询药师或医生。” Lumen will not answer “这个药能吃吗？” with advice.
+Spoken order: safety alert, then the name and dose, then “请遵医嘱”. The long line “这不是用药建议……” is spoken on the first launch and again whenever a danger alert fired (expired, within 7 days, allergen, a saved medicine, or the same active ingredient). A later read with no danger alert keeps the short line.
+
+On a result, tap anywhere to stop speech and start a follow-up. Hold longer than 600ms to take another photo. Space does the tap. Escape stops speech.
+
+Turn on **我在用读屏** if a screen reader is already talking. Lumen then writes into an assertive live region and does not use Web Speech. Haptics stay off when the system asks for reduced motion.
+
+A phone with 4GB of memory or less, no WebGPU, or iOS skips Florence-2 and SmolVLM. It says “已切换到省内存模式” once and keeps YOLO, OCR, the rules, and the ingredient list. Settings can force 省内存 or 完整. Model files load one at a time. A first download is spoken at 25, 50, 75, and 100 percent.
+
+Two packs that share an active ingredient are announced, including different brand names. The list is `src/data/otc-ingredients.json`. It records names only. It has no doses.
 
 ## How the reading works
 
@@ -63,8 +71,8 @@ Printed line: `有效期至：2026年12月10日`. Dose: `一次2片，一日3次
 Spoken order:
 
 1. Safety alert: within 7 days, 3 days left, expiry 10 December 2026, taken from the printed date.
-2. “这不是用药建议……”
-3. It is a medicine label, name 安稳片, then the strength and the printed dose.
+2. Name 安稳片, then the printed dose, then the expiry.
+3. “请遵医嘱”. The long line “这不是用药建议……” is the first-launch and danger-alert version of that sentence.
 
 **食品，已过期，含花生和牛奶** (`snack-expired.png`)
 
@@ -161,7 +169,7 @@ Vitest covers:
 - 保质期 in months, days, years, and 二十四
 - the 7-day window, including today and day 7
 - yuan and `¥` prices, and doses
-- speech order: expiry or allergen, then the dose, then the medicine disclaimer, then the name, then the price
+- speech order: danger alert, then name, dose, and expiry, then “请遵医嘱”; the long disclaimer is the full-speech variant
 - a letter deadline that must not become an expiry
 - turning an allergen off and watching the alert disappear
 

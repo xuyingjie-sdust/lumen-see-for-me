@@ -9,11 +9,15 @@ type Props = {
   allergies: string[];
   medicines: string[];
   vibrate: boolean;
+  screenReader: boolean;
+  memoryMode: 'auto' | 'low' | 'full';
   endpoint: EndpointSettings;
   onClose: () => void;
   onAllergies: (ids: string[]) => void;
   onMedicines: (names: string[]) => void;
   onVibrate: (value: boolean) => void;
+  onScreenReader: (value: boolean) => void;
+  onMemoryMode: (value: 'auto' | 'low' | 'full') => void;
   onEndpoint: (value: EndpointSettings) => void;
 };
 
@@ -23,11 +27,15 @@ export function SettingsDialog({
   allergies,
   medicines,
   vibrate,
+  screenReader,
+  memoryMode,
   endpoint,
   onClose,
   onAllergies,
   onMedicines,
   onVibrate,
+  onScreenReader,
+  onMemoryMode,
   onEndpoint,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,6 +98,18 @@ export function SettingsDialog({
         <input type="checkbox" checked={vibrate} onChange={(event) => onVibrate(event.target.checked)} />
         <span>{t(lang, 'vibrate')}</span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={screenReader} onChange={(event) => onScreenReader(event.target.checked)} />
+        <span>{t(lang, 'screenReader')}</span>
+      </label>
+      <fieldset>
+        <legend>{t(lang, 'memory')}</legend>
+        {(['auto', 'low', 'full'] as const).map((mode) => (
+          <button key={mode} type="button" className="btn" aria-pressed={memoryMode === mode} onClick={() => onMemoryMode(mode)}>
+            {mode === 'auto' ? '自动' : mode === 'low' ? '省内存' : '完整'}
+          </button>
+        ))}
+      </fieldset>
       <h3>{t(lang, 'endpointTitle')}</h3>
       <label className="stack">
         {t(lang, 'baseUrl')}

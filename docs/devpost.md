@@ -33,7 +33,7 @@ The default path never uploads the photo. After the first load, a service worker
 
 Input: the synthetic medicine label (`medicine-soon.png`), device date 7 December 2026. Printed line `有效期至：2026年12月10日`. Dose `一次2片，一日3次`.
 
-Spoken order: safety alert (within 7 days), dose, then “这不是用药建议。请以包装原文为准，并咨询药师或医生。”, then the name 安稳片.
+Spoken order: safety alert, then the name 安稳片 and the dose, then “请遵医嘱”. The long disclaimer is spoken on first launch and when a danger alert fired.
 
 Input: `snack-expired.png`. `生产日期：2024年01月15日` plus `保质期：12个月` is 15 January 2025. Spoken order: already expired, then peanut and milk, then the name.
 
@@ -41,7 +41,7 @@ Follow-ups on that same photo, no new picture: 多少钱, 什么时候过期, �
 
 ## Stack
 
-Vite, React, TypeScript, Tailwind, Tesseract.js (chi_sim+eng), onnxruntime-web + YOLOv8n ONNX, Transformers.js (Florence-2, SmolVLM, vit-gpt2 fallback), Web Speech API, IndexedDB profile, service worker. No paid API. Team: one student.
+Vite, React, TypeScript, Tailwind, Tesseract.js (chi_sim+eng), onnxruntime-web + YOLOv8n ONNX, Transformers.js (Florence-2, SmolVLM, vit-gpt2 fallback, skipped on low-memory devices), an on-device OTC ingredient list, Web Speech API or an assertive live region, IndexedDB profile, service worker. No paid API. Team: one student.
 
 ## How we built it
 

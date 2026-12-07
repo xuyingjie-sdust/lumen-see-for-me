@@ -1,3 +1,5 @@
+import { overlapWithMedicines, sharedIngredients } from './ingredients';
+
 export type CompareSide = {
   title: string | null;
   normalizedText: string;
@@ -23,19 +25,25 @@ export function sameActiveIngredient(a: string, b: string): boolean {
   return a === b || a.includes(b) || b.includes(a);
 }
 
+function blob(side: CompareSide): string {
+  return `${side.title ?? ''}\n${side.normalizedText}`;
+}
+
 export function compareMedicines(a: CompareSide, b: CompareSide): CompareReport {
   const ingredientA = ingredientFrom(a);
   const ingredientB = ingredientFrom(b);
-  const same = sameActiveIngredient(ingredientA, ingredientB);
+  const shared = sharedIngredients(blob(a), blob(b));
+  const same = shared.length > 0 || sameActiveIngredient(ingredientA, ingredientB);
   const nameA = a.title ?? (ingredientA || '未命名');
   const nameB = b.title ?? (ingredientB || '未命名');
   const extraA = a.expiryText ? `，${a.expiryText}` : '';
   const extraB = b.expiryText ? `，${b.expiryText}` : '';
+  const sharedZh = shared.map((hit) => hit.zh).join('、');
   const speechZh = same
-    ? `甲，${nameA}${extraA}。乙，${nameB}${extraB}。有效成分相同。`
+    ? `有效成分相同。${sharedZh ? `${sharedZh}。` : ''}甲，${nameA}${extraA}。乙，${nameB}${extraB}。`
     : `甲，${nameA}${extraA}。乙，${nameB}${extraB}。不是同一种。`;
   const speechEn = same
-    ? `First, ${nameA}. Second, ${nameB}. Same active ingredient.`
+    ? `Same active ingredient. ${shared.map((hit) => hit.en).join(', ')}. First, ${nameA}. Second, ${nameB}.`
     : `First, ${nameA}. Second, ${nameB}. Not the same drug.`;
   return { same, ingredientA, ingredientB, speechZh, speechEn };
 }
@@ -49,4 +57,11 @@ export function medicinesMentioned(text: string, title: string | null, medicines
     if (hay.includes(key)) hits.push(medicine);
   }
   return hits;
+}
+
+export function ingredientOverlap(text: string, title: string | null, medicines: string[]): string[] {
+  const exact = new Set(medicinesMentioned(text, title, medicines).map((name) => name.replace(/\s+/g, '')));
+  return overlapWithMedicines(`${title ?? ''}\n${text}`, medicines)
+    .map((hit) => hit.zh)
+    .filter((name) => ![...exact].some((item) => item.includes(name) || name.includes(item)));
 }

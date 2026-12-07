@@ -12,7 +12,16 @@ describe('compareMedicines', () => {
     expect(report.speechZh.indexOf('甲')).toBeLessThan(report.speechZh.indexOf('乙'));
   });
 
-  it('matches 成份 even when the product names differ', () => {
+  it('flags two cold brands that share acetaminophen', () => {
+    const report = compareMedicines(
+      { title: '泰诺', normalizedText: '泰诺感冒片' },
+      { title: '必理痛', normalizedText: '必理痛片' },
+    );
+    expect(report.same).toBe(true);
+    expect(report.speechZh.startsWith('有效成分相同')).toBe(true);
+  });
+
+  it('matches a printed 成份 even when the product names differ', () => {
     const report = compareMedicines(
       { title: '安稳片', normalizedText: '成份：对乙酰氨基酚' },
       { title: '热退片', normalizedText: '成分：对乙酰氨基酚' },
