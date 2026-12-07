@@ -103,6 +103,7 @@ function scoreRow(row) {
   const t = rec.truth ?? {};
   const s = { id: row.id, category: rec.category, script: rec.script, panel: rec.panel ?? rec.kind, kind: rec.kind ?? 'real' };
   s.ttfa = row.ttfa_ms;
+  if (row.second_read_ms != null) s.secondRead = row.second_read_ms;
   s.total = row.ttfa_ms + (row.yolo?.ms ?? 0);
   s.yolo = row.yolo ? row.yolo.n > 0 : null;
   if (t.allergens) {
@@ -182,13 +183,15 @@ function aggregate(rows) {
   }
   const tt = rows.map((r) => r.ttfa).filter((x) => x != null);
   if (tt.length) { a.ttfaMedian = bootstrap(tt, 'median'); a.ttfaP90 = bootstrap(tt, 0.9); a.totalMedian = bootstrap(rows.map((r) => r.total), 'median'); }
+  const sr = rows.map((r) => r.secondRead).filter((x) => x != null);
+  if (sr.length) { a.secondReadMedian = bootstrap(sr, 'median'); a.secondReadP90 = bootstrap(sr, 0.9); }
   return a;
 }
 
 const groupBy = (rows, f) => rows.reduce((m, r) => { const k = f(r); (m[k] ??= []).push(r); return m; }, {});
 const metrics = { generated: new Date().toISOString(), variants: {} };
 for (const set of ['main', 'hard', 'mm']) {
-  for (const variant of ['baseline', 'v1', 'pipeline', 'prep', 'sparse', 'v2', 'ppocr', 'tesspp']) {
+  for (const variant of ['baseline', 'v1', 'pipeline', 'prep', 'sparse', 'v2', 'ppocr', 'tesspp', 'ppv5', 'tessppv5']) {
     const rows = readJsonl(resolve(here, 'out', `${set}-${variant}.jsonl`)).map(scoreRow).filter(Boolean);
     if (!rows.length) continue;
     const key = `${set}-${variant}`;

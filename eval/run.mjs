@@ -14,7 +14,7 @@
 //                    before the same pipeline. Proposed app fix; see eval/FINDINGS.md.
 // Baseline reuses pipeline OCR text when out/<set>-pipeline.jsonl exists, so both see identical OCR.
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
@@ -165,13 +165,21 @@ if (VARIANT === 'baseline' || VARIANT === 'sparse' || VARIANT === 'v2' || VARIAN
   const p = resolve(here, 'out', `${SET}-pipeline.jsonl`);
   if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }
 }
-// ppocr / tesspp: PP-OCRv3 (RapidOCR ONNX) text from out/<set>-ppocr_raw.jsonl (eval-only, /workspace/lumen-fixes/ppocr_eval.py)
+// ppocr / tesspp: PP-OCR text from out/<set>-<pp>_raw.jsonl plus any sharded out/<set>-<pp>_s<N>_raw.jsonl.
+// --pp ppocr = PP-OCRv3 via RapidOCR (eval-only); --pp ppv5 = PP-OCRv5 mobile via esearch-ocr, the shipped recognizer.
+// --base v2: tesspp appends PP text to the shipped Tesseract read (out/<set>-v2.jsonl, incl. the sparse pass).
 const ppOcr = new Map();
 if (VARIANT === 'ppocr' || VARIANT === 'tesspp') {
-  const p = resolve(here, 'out', `${SET}-ppocr_raw.jsonl`);
-  if (existsSync(p)) for (const l of readFileSync(p, 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) ppOcr.set(j.id, j); }
+  const pp = args.pp ?? 'ppocr';
+  const files = readdirSync(resolve(here, 'out')).filter((f) => f === `${SET}-${pp}_raw.jsonl` || new RegExp(`^${SET}-${pp}_s\\d+_raw\\.jsonl$`).test(f));
+  for (const f of files) for (const l of readFileSync(resolve(here, 'out', f), 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) ppOcr.set(j.id, j); }
+  if (args.base === 'v2') {
+    pipelineOcr.clear();
+    for (const l of readFileSync(resolve(here, 'out', `${SET}-v2.jsonl`), 'utf8').trim().split('\n')) { const j = JSON.parse(l); if (!j.error) pipelineOcr.set(j.id, j); }
+  }
   if (VARIANT === 'tesspp' && !pipelineOcr.size) throw new Error('tesspp needs out/<set>-pipeline.jsonl');
 }
+if (VARIANT === 'ppocr' || VARIANT === 'tesspp') todo = todo.filter((r) => ppOcr.has(r.id) && (VARIANT === 'ppocr' || pipelineOcr.has(r.id)));
 const sparseOcr = new Map();
 if (VARIANT === 'v2') {
   const p = resolve(here, 'out', `${SET}-sparse.jsonl`);
@@ -198,14 +206,15 @@ async function main() {
       const rec = todo[next++];
       const file = imgPath(rec);
       try {
-        let text, ocrMs, conf;
+        let text, ocrMs, conf, ppMs;
         let secondPass = false;
         const cached = pipelineOcr.get(rec.id);
         if (VARIANT === 'ppocr' || VARIANT === 'tesspp') {
           const pp = ppOcr.get(rec.id);
           if (!pp) throw new Error('no ppocr text');
           if (VARIANT === 'ppocr') ({ text, ocrMs, conf } = { text: pp.text, ocrMs: pp.ms, conf: null });
-          else ({ text, ocrMs, conf } = { text: `${cached.text}\n${pp.text}`, ocrMs: cached.ocr_ms + pp.ms, conf: cached.conf });
+          // shipped flow: the Tesseract answer is spoken first (TTFA unchanged); the PP-OCR read follows as an update
+          else ({ text, ocrMs, conf, ppMs } = { text: `${cached.text}\n${pp.text}`, ocrMs: cached.ocr_ms, conf: cached.conf, ppMs: pp.ms });
         } else if (VARIANT === 'v2') {
           let first = cached;
           if (!first) {
@@ -254,7 +263,7 @@ async function main() {
         const row = {
           id: rec.id, set: SET, variant: TAG, text, conf, ocr_ms: ocrMs, analyze_ms: analyzeMs,
           // time from shutter to the first danger sentence being ready = OCR + rules (YOLO runs before the shutter)
-          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred, ...(VARIANT === 'v2' ? { second_pass: secondPass } : {}),
+          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred, ...(VARIANT === 'v2' ? { second_pass: secondPass } : {}), ...(ppMs != null ? { pp_ms: ppMs, second_read_ms: Math.round(ocrMs + ppMs + analyzeMs) } : {}),
         };
         appendFileSync(outFile, JSON.stringify(row) + '\n');
       } catch (err) {
