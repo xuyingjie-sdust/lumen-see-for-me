@@ -55,6 +55,16 @@ The demo pictures are drawn with Pillow and a CJK font, then one of them is blur
 
 The framing module was drafted with MiniMax Code (MiniMax-M4) and reviewed by us. Stage 1 is YOLOv8n ONNX (Ultralytics COCO weights, AGPL-3.0, not trained here) via onnxruntime-web. Once the object fills the frame, stage 2 text boxes call `computeGuidance`. Stage 3 is Tesseract plus rules, then Florence-2 or SmolVLM for a caption. If YOLO fails to load, the camera stays on text guidance.
 
+## Evaluation (measured, with the limits)
+
+We ran the real OCR + rules pipeline headless on 2,221 real photos from Open Food Facts and Wikimedia Commons, 500 synthetic degradations (low light, glare, tilt, cylinder warp, blur, finger occlusion, rendered stamps) and 324 AI-generated scenes with drawn labels. Report: `eval/RESULTS.md` in the repo; chart: `eval/results.png`.
+
+- Allergen recall on real photos is 58.1% (Wilson 95% CI 55.1–61.1, n=1,041). It is OCR-limited: Chinese 42%, English 61%. A keyword matcher on the same OCR text scores the same, so we do not claim better allergen detection than keywords.
+- On a clean printed label in a generated scene (synthetic), 77.5% of expiry dates are read exactly; 3.7% are wrong, almost all a dropped digit. We found and documented this safety bug rather than hiding it.
+- Dot-matrix, embossed and inkjet expiry stamps are not read at all (0 of 198, synthetic). English medicine strengths are not extracted yet. Both are in `eval/FINDINGS.md` with proposed fixes.
+- Danger output is the same in low-memory and full mode by construction. We timed the low-memory path: median 1.76 s from shutter to first alert on a server CPU.
+- Honest limits: no photos from blind users, no real expiry-stamp photos, Open Food Facts labels have measured noise (74% agreement with our hand check), and the degradation and generated-scene sets are synthetic. A MiniMax vision model served as an independent second annotator.
+
 ## Failure case
 
 A blurred label returns almost no text. The app says it will not guess a date (`src/lib/failures.test.ts`, demo `blurry-label.png`). Glossy bottle labels that split into scattered boxes plus a stray edge box make framing point the wrong way. That result is pinned in `tests/fragmented-label.test.ts`, not special-cased.
