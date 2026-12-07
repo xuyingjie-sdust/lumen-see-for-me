@@ -1,5 +1,5 @@
 import { ALLERGENS, findAllergens, type AllergenHit } from './allergens';
-import { allergenIdsFromIngredients } from './ingredients';
+import { allergenIdsFromIngredients, matchIngredients } from './ingredients';
 import {
   applyShelfLife,
   daysBetween,
@@ -18,6 +18,8 @@ import {
   extractDosages,
   extractHazards,
   extractPrices,
+  extractStrengths,
+  hasMedicineCue,
   normalizeOcr,
   signalCount,
   type Hazard,
@@ -112,11 +114,12 @@ const UNCONFIRMED_DATE = {
   en: 'The date may be cut off. Please check it.',
 };
 
-function classify(text: string, prices: Price[]): DocKind {
+function classify(text: string, prices: Price[], knownDrug: boolean): DocKind {
   if (/用法用量|药品|药盒|国药准字|片剂|胶囊|软膏|非处方/.test(text) || /一次\d+[片粒].*一日\d+次/.test(text)) {
     return 'medicine';
   }
   if (/配料|营养成分|过敏原/.test(text)) return 'nutrition';
+  if (hasMedicineCue(text, knownDrug)) return 'medicine';
   if (/尊敬的|此致|第一段|敬礼/.test(text)) return 'letter';
   if (/公交|开往|首班|末班/.test(text)) return 'sign';
   if (prices.length >= 2 || /菜单/.test(text)) return 'menu';
@@ -344,7 +347,7 @@ export function analyzeLabel(
   const prices = extractPrices(text);
   const dosages = extractDosages(text);
   const hazards = extractHazards(text);
-  const kind = classify(text, prices);
+  const kind = classify(text, prices, matchIngredients(text).length > 0);
   const title = titleFrom(text);
   const paragraphs = paragraphsOf(text);
 
@@ -438,7 +441,8 @@ export function analyzeLabel(
   push('dose', '用法用量', 'Dose', lineValue(text, '用法用量') ?? (dosages[0] ?? null));
   push('title', '名称', 'Name', title);
   push('brand', '品牌', 'Brand', lineValue(text, '品牌'));
-  push('spec', '规格', 'Strength', lineValue(text, '规格'));
+  const strengths = kind === 'medicine' ? extractStrengths(text) : [];
+  push('spec', '规格', 'Strength', lineValue(text, '规格') ?? (strengths.length ? strengths.join('，') : null));
   push('net', '净含量', 'Amount', lineValue(text, '净含量'));
   push('ingredients', '配料', 'Ingredients', wrappedValue(text, '配料'));
   if (production.dates[0]) push('production', '生产日期', 'Production date', formatDate(production.dates[0], 'zh'));
@@ -514,6 +518,8 @@ function buildSpeech(
     });
   }
   if (input.title) parts.push(lang === 'zh' ? `名称，${input.title}` : `Name, ${input.title}`);
+  const spec = input.kind === 'medicine' ? input.fields.find((field) => field.id === 'spec') : undefined;
+  if (spec) parts.push(`${lang === 'zh' ? spec.labelZh : spec.labelEn}，${spec.value}`);
   const dose = input.fields.find((field) => field.id === 'dose');
   if (dose) parts.push(`${lang === 'zh' ? dose.labelZh : dose.labelEn}，${dose.value}`);
   const expiryField = input.fields.find((field) => field.id === 'expiry');

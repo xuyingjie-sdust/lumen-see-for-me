@@ -17,7 +17,36 @@ export function extractPrices(text: string): Price[] {
   return prices;
 }
 
+const STRENGTH_RE =
+  /(?<![\d.,])\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|μg|ug|g|ml|iu|i\.u\.|micrograms?|mikrogramm|milligrams?)(?![a-z])/gi;
+
+/** Per-unit strengths such as 200 mg, 0.5 g, 100 mcg, 400 IU, 5 ml. */
+export function extractStrengths(text: string): string[] {
+  const found: string[] = [];
+  for (const match of text.matchAll(STRENGTH_RE)) {
+    const value = match[0].replace(/\s+/g, ' ').trim();
+    if (!found.some((item) => item.replace(/\s/g, '').toLowerCase() === value.replace(/\s/g, '').toLowerCase())) {
+      found.push(value);
+    }
+    if (found.length >= 3) break;
+  }
+  return found;
+}
+
+const EN_MEDICINE = /\b(?:tablets?|capsules?|caplets?|softgels?|lozenges?|dosage|dose|tabletten?|filmtabletten|kapseln?|comprim[ée]s?|g[ée]lules?)\b|\btake\s+\d/i;
+const NUTRITION =
+  /ingredients?|nutrition|energy|kcal|\bkj\b|sugars?|protein|\bfat\b|zutaten|ingr[ée]dients|nrv|per\s?100|每\s?100|配料|营养|能量|蛋白|脂肪|碳水|钠/i;
+const STRENGTH_CUE = /\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|μg|iu|mikrogramm|micrograms?)\b/i;
+
+/** English and European medicine words, or a strength on a label that is not a food panel. */
+export function hasMedicineCue(text: string, knownDrug = false): boolean {
+  if (EN_MEDICINE.test(text)) return true;
+  return knownDrug && STRENGTH_CUE.test(text) && !NUTRITION.test(text);
+}
+
 const DOSAGE_RES = [
+  /\btake\s+\d+(?:\s*(?:or|to|-)\s*\d+)?\s*(?:tablets?|capsules?|caplets?|softgels?)?[^\n.]{0,60}/gi,
+  /\b\d+\s*(?:tablets?|capsules?|caplets?)\s+(?:every|once|twice|\d+\s*times|a day|daily)[^\n.]{0,40}/gi,
   /一次\s*\d+\s*[片粒袋支包]\s*[，,、]?\s*一日\s*\d+\s*次/g,
   /每次\s*\d+(?:\.\d+)?\s*(?:mg|g|ml|毫克|克|毫升|片|粒)/gi,
   /规格\s*[:：]\s*[^\n]+/g,
@@ -29,7 +58,8 @@ export function extractDosages(text: string): string[] {
   for (const pattern of DOSAGE_RES) {
     const re = new RegExp(pattern.source, pattern.flags);
     for (const match of text.matchAll(re)) {
-      const value = match[0].replace(/\s+/g, '').replace(/^规格[:：]/, '');
+      const words = /[A-Za-z]{3,}/.test(match[0]) && !/[一-龥]/.test(match[0]);
+      const value = (words ? match[0].replace(/\s+/g, ' ').trim() : match[0].replace(/\s+/g, '')).replace(/^规格[:：]/, '');
       if (!found.includes(value)) found.push(value);
     }
   }
