@@ -51,6 +51,13 @@ export function answerQuestion(result: ReadResult, question: string): Answer {
     }
     const whenZh = formatDate(result.expiry.date, 'zh');
     const whenEn = formatDate(result.expiry.date, 'en');
+    if (result.expiry.confidence === 'low') {
+      return both(
+        `日期不确定。读到的可能是${whenZh}，请找人确认。`,
+        `The date is uncertain. It may say ${whenEn}. Please have someone check.`,
+        true,
+      );
+    }
     if (result.expiry.status === 'expired') {
       return both(`已经过期。到期日是${whenZh}。`, `It is already expired. The expiry date is ${whenEn}.`, true);
     }

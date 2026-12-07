@@ -503,7 +503,9 @@ export default function App() {
       title: result.title,
       normalizedText: result.normalizedText,
       expiryText: result.expiry
-        ? result.expiry.status === 'expired'
+        ? result.expiry.confidence === 'low'
+          ? '日期不确定'
+          : result.expiry.status === 'expired'
           ? '已过期'
           : result.expiry.status === 'soon'
             ? `${result.expiry.days}天后到期`

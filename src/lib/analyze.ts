@@ -4,6 +4,7 @@ import {
   applyShelfLife,
   daysBetween,
   expiryStatus,
+  findDateReads,
   findDates,
   formatDate,
   parseDateReadAfter,
@@ -14,6 +15,7 @@ import {
   type ShelfLife,
 } from './dates';
 import { ingredientOverlap, medicinesMentioned } from './compare';
+import { levenshtein } from './fuzzy';
 import {
   extractDosages,
   extractHazards,
@@ -46,6 +48,8 @@ export type ExpiryInfo = {
   status: ExpiryStatus;
   days: number;
   source: 'explicit' | 'computed';
+  /** 'low': the label word was garbled, so the date is spoken as uncertain and never as expired. */
+  confidence: 'high' | 'low';
   production?: CivilDate;
   shelfText?: string;
 };
@@ -109,6 +113,40 @@ function labeledDates(
   return { dates: uniqueDates(dates), broken, truncated };
 }
 
+const LOW_CONFIDENCE_KINDS = new Set<DocKind>(['medicine', 'nutrition', 'product']);
+const EXPIRY_WORDS = ['有效期至', '有效期到', '失效日期', '到期日期', '保质期至', 'expiry', 'expires', 'bestbefore', 'useby'];
+const PRODUCTION_WORDS = ['生产日期', '出厂日期', '制造日期'];
+
+function nearWord(prefix: string, words: string[]): boolean {
+  const hay = prefix.normalize('NFKC').toLowerCase().replace(/[\s:：.]/g, '');
+  for (const word of words) {
+    for (let size = word.length - 1; size <= word.length + 1; size += 1) {
+      for (let i = 0; i + size <= hay.length; i += 1) {
+        if (levenshtein(hay.slice(i, i + size), word) <= 1) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Exactly one full date, and the text in front of it on its line is one edit away from an
+ * expiry word (OCR garbled 保质期至 or Best before). The date is spoken as uncertain.
+ */
+function lowConfidenceExpiry(text: string): CivilDate | null {
+  const reads = findDateReads(text);
+  if (reads.some((read) => read.truncated)) return null;
+  const dates = uniqueDates(reads.map((read) => read.date));
+  if (dates.length !== 1) return null;
+  for (const read of reads) {
+    const lineStart = text.lastIndexOf('\n', read.index - 1) + 1;
+    const prefix = text.slice(lineStart, read.index);
+    if (nearWord(prefix, PRODUCTION_WORDS)) return null;
+    if (/\bexp\b/i.test(prefix) || nearWord(prefix, EXPIRY_WORDS)) return read.date;
+  }
+  return null;
+}
+
 const UNCONFIRMED_DATE = {
   zh: '日期可能读不全，请确认。',
   en: 'The date may be cut off. Please check it.',
@@ -120,6 +158,7 @@ function classify(text: string, prices: Price[], knownDrug: boolean): DocKind {
   }
   if (/配料|营养成分|过敏原/.test(text)) return 'nutrition';
   if (hasMedicineCue(text, knownDrug)) return 'medicine';
+  if (knownDrug && /片|胶囊|颗粒|口服液|丸|规格/.test(text)) return 'medicine';
   if (/尊敬的|此致|第一段|敬礼/.test(text)) return 'letter';
   if (/公交|开往|首班|末班/.test(text)) return 'sign';
   if (prices.length >= 2 || /菜单/.test(text)) return 'menu';
@@ -299,6 +338,7 @@ export function analyzeLabel(
       status: expiryStatus(date, options.today),
       days: daysBetween(date, options.today),
       source: 'explicit',
+      confidence: 'high',
     };
     if (production.dates.length === 1 && shelf) {
       const computed = applyShelfLife(production.dates[0], shelf);
@@ -321,6 +361,7 @@ export function analyzeLabel(
       status: expiryStatus(date, options.today),
       days: daysBetween(date, options.today),
       source: 'computed',
+      confidence: 'high',
       production: production.dates[0],
       shelfText: shelfPhrase(shelf),
     };
@@ -351,6 +392,21 @@ export function analyzeLabel(
   const title = titleFrom(text);
   const paragraphs = paragraphsOf(text);
 
+  if (!expiry && !unconfirmed && !explicit.dates.length && !production.dates.length && LOW_CONFIDENCE_KINDS.has(kind)) {
+    const guess = lowConfidenceExpiry(text);
+    if (guess) {
+      expiry = {
+        date: guess,
+        status: expiryStatus(guess, options.today),
+        days: daysBetween(guess, options.today),
+        source: 'explicit',
+        confidence: 'low',
+      };
+      const at = notes.findIndex((note) => note.zh.includes('日期没读全'));
+      if (at >= 0) notes.splice(at, 1);
+    }
+  }
+
   if (!expiry && loose.length > 0) {
     notes.push(
       kind === 'letter' || kind === 'sign' || kind === 'menu'
@@ -366,6 +422,16 @@ export function analyzeLabel(
   }
 
   const alerts: SafetyAlert[] = [];
+  if (expiry && expiry.confidence === 'low') {
+    alerts.push({
+      id: 'date-uncertain',
+      severity: 'warning',
+      titleZh: '日期不确定',
+      titleEn: 'Date uncertain',
+      speechZh: `日期不确定。读到的可能是${formatDate(expiry.date, 'zh')}，请找人确认。`,
+      speechEn: `Date uncertain. It may say ${formatDate(expiry.date, 'en')}. Please have someone check.`,
+    });
+  }
   if (unconfirmed) {
     alerts.push({
       id: 'date-unconfirmed',
@@ -376,7 +442,7 @@ export function analyzeLabel(
       speechEn: UNCONFIRMED_DATE.en,
     });
   }
-  if (expiry && expiry.status !== 'ok') {
+  if (expiry && expiry.confidence === 'high' && expiry.status !== 'ok') {
     const copy = expiryCopy(expiry);
     alerts.push({
       id: expiry.status,
@@ -431,7 +497,7 @@ export function analyzeLabel(
       speechEn: `Same active ingredient. ${overlap.join(', ')}.`,
     });
   }
-  const rank = (id: string) => (id === 'expired' || id === 'soon' || id === 'date-unconfirmed' ? 0 : id === 'allergen' ? 1 : id === 'taking' ? 2 : id === 'same-ingredient' ? 3 : 4);
+  const rank = (id: string) => (id === 'expired' || id === 'soon' || id === 'date-unconfirmed' || id === 'date-uncertain' ? 0 : id === 'allergen' ? 1 : id === 'taking' ? 2 : id === 'same-ingredient' ? 3 : 4);
   alerts.sort((a, b) => rank(a.id) - rank(b.id));
 
   const fields: Field[] = [];
@@ -447,7 +513,9 @@ export function analyzeLabel(
   push('ingredients', '配料', 'Ingredients', wrappedValue(text, '配料'));
   if (production.dates[0]) push('production', '生产日期', 'Production date', formatDate(production.dates[0], 'zh'));
   if (shelf) push('shelf', '保质期', 'Shelf life', shelfPhrase(shelf));
-  if (expiry) {
+  if (expiry && expiry.confidence === 'low') {
+    push('expiry', '到期日', 'Expiry', `${formatDate(expiry.date, 'zh')}，日期不确定`);
+  } else if (expiry) {
     const statusZh = expiry.status === 'expired' ? '已过期' : expiry.status === 'soon' ? '7天内到期' : '未过期';
     push('expiry', '到期日', 'Expiry', `${formatDate(expiry.date, 'zh')}，${statusZh}`);
   }
@@ -523,7 +591,7 @@ function buildSpeech(
   const dose = input.fields.find((field) => field.id === 'dose');
   if (dose) parts.push(`${lang === 'zh' ? dose.labelZh : dose.labelEn}，${dose.value}`);
   const expiryField = input.fields.find((field) => field.id === 'expiry');
-  if (expiryField) parts.push(`${lang === 'zh' ? expiryField.labelZh : expiryField.labelEn}，${expiryField.value}`);
+  if (expiryField && input.expiry?.confidence !== 'low') parts.push(`${lang === 'zh' ? expiryField.labelZh : expiryField.labelEn}，${expiryField.value}`);
   for (const field of input.fields) {
     if (!field.id.startsWith('price-') && !field.id.startsWith('p-')) continue;
     if (field.id.startsWith('p-') && input.kind !== 'letter' && input.kind !== 'sign') continue;
