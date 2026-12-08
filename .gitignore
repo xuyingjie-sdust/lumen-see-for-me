@@ -29,3 +29,7 @@ public/ort/
 *.njsproj
 *.sln
 *.sw?
+
+# Showcase intermediate video segments
+assets/showcase/segments/
+assets/showcase/segments_v03/
