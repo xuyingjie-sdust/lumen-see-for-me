@@ -6,6 +6,8 @@ The photo never leaves the device in the default mode. There is no Lumen server.
 
 Live demo: https://xuyingjie-sdust.github.io/lumen-see-for-me/
 
+Showcase: [docs/showcase.md](docs/showcase.md)
+
 Source: https://github.com/xuyingjie-sdust/lumen-see-for-me
 
 Chinese labels come first. A box that prints 生产日期 and 保质期：12个月 does not need a separate expiry line. Lumen adds the months itself. English labels work too.
@@ -15,7 +17,7 @@ Chinese labels come first. A box that prints 生产日期 and 保质期：12个�
 | | Lumen | Be My Eyes | Seeing AI | Envision |
 | --- | --- | --- | --- | --- |
 | Where recognition runs | On this device | A volunteer or a cloud model | Microsoft’s cloud | Envision’s cloud |
-| Install | No. A link, and an optional home-screen install | App | App | App, often with glasses |
+| Install | No. A link, and an optional home-screen install | App | App, often with glasses |
 | Photo leaves the phone | No, in the default mode | Yes | Yes | Yes |
 | Language | Chinese first, English as well | English first | English first | English first |
 | 生产日期 + 保质期 N 个月 | Computed, then checked against today | Read out only if a person or model notices | Not the product’s job | Not the product’s job |
