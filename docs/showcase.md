@@ -4,7 +4,8 @@
 
 The narrated 16:9 showcase walks through the home samples, medicine-box result, food-label result, safety alert, offline processing, and the evaluation comparison.
 
-- [Lumen showcase video, v03](https://aka.doubaocdn.com/s/SMWO2ME3H2)
+- [Lumen showcase video on YouTube](https://youtu.be/jGqisq9jX-A?is=t8H8Iy68Zn2aUT-g)
+- [v03 MP4 backup](https://aka.doubaocdn.com/s/SMWO2ME3H2)
 
 ## Interface screenshots
 
