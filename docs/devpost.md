@@ -6,6 +6,7 @@ Team: one student
 
 Repo: https://github.com/xuyingjie-sdust/lumen-see-for-me
 Live demo: https://xuyingjie-sdust.github.io/lumen-see-for-me/
+Demo video (YouTube): https://youtu.be/jGqisq9jX-A?is=t8H8Iy68Zn2aUT-g
 
 ## Inspiration
 
