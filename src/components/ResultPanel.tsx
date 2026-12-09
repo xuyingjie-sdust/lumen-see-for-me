@@ -32,6 +32,7 @@ type Props = {
   slotA: string | null;
   slotB: string | null;
   onPlace: (slot: 'a' | 'b') => void;
+  onRetry: () => void;
   onQuestion: (value: string) => void;
   onAsk: (question: string) => void;
   onVoice: () => void;
@@ -54,7 +55,7 @@ export function ResultPanel(props: Props) {
             {t(lang, 'progress')}：{props.progressLabel}
           </p>
           <div
-            className="track"
+            className={props.progressPct === 0 ? 'track indeterminate' : 'track'}
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
@@ -65,7 +66,14 @@ export function ResultPanel(props: Props) {
           </div>
         </div>
       )}
-      {props.error && <p className="error">{props.error}</p>}
+      {props.error && (
+        <div className="error-row">
+          <p className="error">{props.error}</p>
+          <button type="button" className="btn" onClick={props.onRetry}>
+            {t(lang, 'retry')}
+          </button>
+        </div>
+      )}
       {!result && props.imageUrl && <img className="preview" src={props.imageUrl} alt={props.imageAlt} />}
       {!result && !props.busy && !props.error && <p>{t(lang, 'empty')}</p>}
       {result && (
