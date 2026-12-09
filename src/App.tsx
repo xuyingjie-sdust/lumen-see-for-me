@@ -10,7 +10,7 @@ import { setDownloadProgress } from './lib/downloadProgress.ts';
 import { currentMemoryTier, hapticsAllowed, type MemoryMode } from './lib/memory.ts';
 import { livePoliteness, wantsFullDisclaimer } from './lib/a11y.ts';
 import { classifyPress, nextMilestones } from './lib/press.ts';
-import { describeOcrProgress, progressValue, recognizeImage } from './lib/ocr.ts';
+import { describeOcrProgress, progressValue, recognizeImage, resetOcrWorker } from './lib/ocr.ts';
 import { answerQuestion } from './lib/qa.ts';
 import { askChrome, askEndpoint, type EndpointSettings } from './lib/remote.ts';
 import { SAMPLES, sampleUrl, type Sample } from './lib/samples.ts';
@@ -229,9 +229,17 @@ export default function App() {
       say(speechOf(read));
     } catch (caught) {
       setBusy(false);
+      resetOcrWorker();
       setError(caught instanceof Error ? caught.message : String(caught));
       pulse('error');
     }
+  }
+
+  function retryRead() {
+    const next = blobRef.current;
+    if (!next) return;
+    setError('');
+    void runRead(next);
   }
 
   async function useSample(sample: Sample) {
@@ -674,6 +682,7 @@ export default function App() {
             slotA={boxA?.title ?? null}
             slotB={boxB?.title ?? null}
             onPlace={place}
+            onRetry={retryRead}
             headingRef={headingRef}
           />
         </main>
