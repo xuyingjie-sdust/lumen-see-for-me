@@ -12,6 +12,11 @@ function absolutePublic(path: string): string {
   return new URL(`${prefix}${path}`, window.location.href).href;
 }
 
+export function resetOcrWorker(): void {
+  // Drop the cached worker so a retry rebuilds it (e.g. after a failed language download).
+  workerPromise = null;
+}
+
 export function getOcrWorker(): Promise<Worker> {
   if (!workerPromise) {
     workerPromise = enqueueModel(() =>
@@ -75,6 +80,13 @@ export function describeOcrProgress(message: LoggerMessage, lang: Lang): string 
   };
   const table = lang === 'zh' ? zh : en;
   const label = table[status] ?? (lang === 'zh' ? '正在处理' : 'Working');
+  // Tesseract does not report download progress for traineddata, so 0% here means
+  // "still downloading", not "stuck". Say so explicitly instead of showing a frozen bar.
+  if (status === 'loading language traineddata' && !pct) {
+    return lang === 'zh'
+      ? '正在下载中文和英文语言数据（下载过程不显示百分比，慢网络可能要 1–2 分钟）'
+      : 'Downloading Chinese and English language data (no percentage during download; slow networks may take 1–2 min)';
+  }
   return pct ? `${label} ${pct}` : label;
 }
 
