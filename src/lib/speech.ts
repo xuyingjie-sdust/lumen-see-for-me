@@ -1,4 +1,5 @@
 import type { Lang } from '../i18n';
+import { DEFAULT_RATE, gapMs, Readback, splitSentences } from './readback';
 
 type RecResult = { isFinal: boolean; 0?: { transcript: string } };
 type RecEvent = { resultIndex: number; results: ArrayLike<RecResult> };
@@ -28,22 +29,6 @@ export function canListen(): boolean {
   return ctor() !== null;
 }
 
-function chunks(text: string): string[] {
-  const pieces = text.split(/(?<=[。！？.!?])/).map((part) => part.trim()).filter(Boolean);
-  const out: string[] = [];
-  let buf = '';
-  for (const piece of pieces) {
-    if ((buf + piece).length > 180 && buf) {
-      out.push(buf);
-      buf = piece;
-    } else {
-      buf += piece;
-    }
-  }
-  if (buf) out.push(buf);
-  return out.length ? out : [text];
-}
-
 function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
   const prefix = lang === 'zh' ? 'zh' : 'en';
@@ -54,30 +39,78 @@ function pickVoice(lang: Lang): SpeechSynthesisVoice | null {
   );
 }
 
-export function stopSpeaking(): void {
-  if (canSpeak()) window.speechSynthesis.cancel();
+type Session = { readback: Readback; lang: Lang; rate: number; token: number; onEnd: () => void; timer: number | null };
+let session: Session | null = null;
+let tokenCounter = 0;
+
+function clearTimer(): void {
+  if (session?.timer != null) window.clearTimeout(session.timer);
+  if (session) session.timer = null;
 }
 
-export function speakText(text: string, lang: Lang, onEnd: () => void): boolean {
-  if (!canSpeak() || !text.trim()) return false;
+export function stopSpeaking(): void {
+  if (!canSpeak()) return;
+  clearTimer();
+  if (session) session.token = -1;
   window.speechSynthesis.cancel();
-  const parts = chunks(text);
-  let index = 0;
-  const say = () => {
-    const utterance = new SpeechSynthesisUtterance(parts[index] ?? '');
-    utterance.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
-    utterance.rate = 0.96;
-    const voice = pickVoice(lang);
-    if (voice) utterance.voice = voice;
-    utterance.onend = () => {
-      index += 1;
-      if (index < parts.length) say();
-      else onEnd();
-    };
-    utterance.onerror = () => onEnd();
-    window.speechSynthesis.speak(utterance);
+}
+
+function playRange(active: Session, from: number, to: number): void {
+  const index = from;
+  const part = active.readback.parts[index];
+  if (part === undefined) {
+    active.readback.finish();
+    active.onEnd();
+    return;
+  }
+  active.readback.begin(index);
+  const utterance = new SpeechSynthesisUtterance(part);
+  utterance.lang = active.lang === 'zh' ? 'zh-CN' : 'en-US';
+  utterance.rate = active.rate;
+  const voice = pickVoice(active.lang);
+  if (voice) utterance.voice = voice;
+  const next = () => {
+    if (session !== active || active.token === -1) return;
+    if (index + 1 < to) {
+      const gap = gapMs(active.rate);
+      if (gap > 0) active.timer = window.setTimeout(() => playRange(active, index + 1, to), gap);
+      else playRange(active, index + 1, to);
+    } else {
+      active.readback.finish();
+      active.onEnd();
+    }
   };
-  say();
+  utterance.onend = next;
+  utterance.onerror = () => {
+    if (session === active && active.token !== -1) active.onEnd();
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+/** One utterance per sentence, so a slower rate gets a pause and R can repeat one sentence. */
+export function speakText(text: string, lang: Lang, onEnd: () => void, rate: number = DEFAULT_RATE): boolean {
+  if (!canSpeak() || !text.trim()) return false;
+  stopSpeaking();
+  const parts = splitSentences(text);
+  if (!parts.length) return false;
+  tokenCounter += 1;
+  const active: Session = { readback: new Readback(parts), lang, rate, token: tokenCounter, onEnd, timer: null };
+  session = active;
+  playRange(active, 0, parts.length);
+  return true;
+}
+
+/** R: say the current sentence again (and carry on), or the last sentence once if speech has finished. */
+export function repeatLastSentence(): boolean {
+  if (!canSpeak() || !session) return false;
+  const range = session.readback.repeat();
+  if (!range) return false;
+  const active = session;
+  clearTimer();
+  window.speechSynthesis.cancel();
+  tokenCounter += 1;
+  active.token = tokenCounter;
+  playRange(active, range.from, range.to);
   return true;
 }
 

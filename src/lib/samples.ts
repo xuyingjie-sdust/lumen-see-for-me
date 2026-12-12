@@ -1,6 +1,11 @@
+import type { CivilDate } from './dates';
+import { medicineDemoCopy } from './sampleDates';
+
 export type Sample = {
   id: string;
   file: string;
+  /** Drawn at click time with a date relative to today, so the demo never goes stale. */
+  dynamic?: boolean;
   titleZh: string;
   titleEn: string;
   hintZh: string;
@@ -11,10 +16,11 @@ export const SAMPLES: Sample[] = [
   {
     id: 'medicine-soon',
     file: 'medicine-soon.png',
-    titleZh: '药盒，7天内到期',
-    titleEn: 'Medicine box, within 7 days',
-    hintZh: '安稳片，有效期至 2026年12月10日',
-    hintEn: 'Anwen tablets, expiry 10 December 2026',
+    dynamic: true,
+    titleZh: '药盒，3天后到期',
+    titleEn: 'Medicine box, expires in 3 days',
+    hintZh: '安稳片',
+    hintEn: 'Anwen tablets',
   },
   {
     id: 'snack-expired',
@@ -78,4 +84,12 @@ export function sampleUrl(file: string): string {
   const base = import.meta.env.BASE_URL;
   const prefix = base.endsWith('/') ? base : `${base}/`;
   return `${prefix}samples/${file}`;
+}
+
+export type SampleCopy = { title: string; hint: string };
+
+/** Titles for the demo list. The medicine box is computed from the device date. */
+export function sampleCopy(sample: Sample, lang: 'zh' | 'en', today: CivilDate): SampleCopy {
+  const base = sample.dynamic && sample.id === 'medicine-soon' ? medicineDemoCopy(today) : sample;
+  return lang === 'zh' ? { title: base.titleZh, hint: base.hintZh } : { title: base.titleEn, hint: base.hintEn };
 }
