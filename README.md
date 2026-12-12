@@ -66,13 +66,13 @@ The tradeoff is OCR quality. Printed labels with a clean photo work. Curved bott
 
 The pictures in `public/samples/` are drawn by `scripts/make_samples.py`. They are not photographs of real products. Dates below assume the device date is **7 December 2026** (the week of the AI OpenBuild deadline). The page uses the real device clock, so after 10 December 2026 the medicine demo correctly becomes “expired”.
 
-**药盒，7天内到期** (`medicine-soon.png`)
+**药盒，3天后到期** (drawn in the browser, `src/lib/sampleRender.ts`)
 
-Printed line: `有效期至：2026年12月10日`. Dose: `一次2片，一日3次`.
+The expiry line is the device date plus 3 days, so the demo never goes stale. The static `public/samples/medicine-soon.png` (expiry 10 December 2026) is kept for the OCR integration test. Strength line: `规格：0.25克 x 24片`. Dose: `一次2片，一日3次`.
 
 Spoken order:
 
-1. Safety alert: within 7 days, 3 days left, expiry 10 December 2026, taken from the printed date.
+1. Safety alert: within 7 days, 3 days left, expiry taken from the printed date.
 2. Name 安稳片, then the printed dose, then the expiry.
 3. “请遵医嘱”. The long line “这不是用药建议……” is the first-launch and danger-alert version of that sentence.
 
@@ -214,6 +214,25 @@ We measured the OCR + rules pipeline on **2,221 real photos** (Open Food Facts a
 | `analyzeLabel` rules stage, median | 58 ms | 2.5 ms |
 
 What changed: a cut-off date (`2026.12.1` for `2026.12.14`) is now spoken as "日期可能读不全，请确认" and never as "expired"; one full date after a garbled label word is spoken as "日期不确定"; English and European medicine boxes, `mg/mcg/µg/g/ml/IU` strengths, month-only and `dd.mm.yyyy` expiries, `$ € £` prices and traditional Chinese allergen words are read; a second OCR pass runs only when the first read little ingredient text. What did not change: on real photos the limit is OCR quality (median ingredient character error 0.48; Chinese 0.71), so allergen recall stays near 58% and the app is not better than keywords at allergens. Its value over keywords is the date and unit logic and refusing to guess. The synthetic sets are **synthetic degradations**, not real photos, and Open Food Facts has no expiry-stamp ground truth, so expiry numbers come only from synthetic images. Danger output is identical in low-memory and full mode, because the caption model cannot change alerts; only the low-memory path was timed. OFF allergen tags are noisy (74% image-level agreement with our hand check of 35 packs), so we report recall against the tags and false alerts against text-cleaned truth. A MiniMax vision model was used as a second annotator and as an image generator (`eval/minimax/`).
+
+## Simple mode and reading pace
+
+Added for Hack4Service: AcessHack (see the next section). Aimed at ADHD, dyslexia, autism, auditory processing differences, and anyone who is overloaded by a full result page.
+
+- **简明模式 / Simple mode** (toolbar button, saved on the device). One word and one icon first: 别吃, 先别用, 留意, 没发现问题, 已读, or 没读清. The reasons follow in one short line ("已过期，含花生、牛奶"). The icon shape, the word and the border style differ per level, so colour is never the only cue. Everything else is behind one **更多** button. The layout is one fixed column: read button, result, demos. Speech is the verdict only. The verdict reports what the label shows. It never says something is safe, and a medicine verdict ends with "这不是用药建议". Logic and tests: `src/lib/verdict.ts`, `src/lib/verdict.test.ts`.
+- **Reading pace.** Speech speed: very slow (0.5), slow (0.7), normal (0.96), with a pause between sentences at the slow speeds. **R** or the 上一句 button repeats the current sentence and carries on, or the last sentence once speech has ended. With a screen reader on, R re-announces the last sentence in the live region.
+- **Reduce motion.** Follows `prefers-reduced-motion`, and has its own switch in Settings. The indeterminate progress bar becomes a static bar.
+- **Wide spacing.** Letter spacing 0.07em, word spacing 0.2em, line height 1.9, larger paragraph gaps, for dyslexia (WCAG 1.4.12 values or above).
+
+## Added for Hack4Service: AcessHack
+
+The project was built on 7–9 December 2026 for another hackathon (AI OpenBuild). These changes were made on 12 December 2026 for AcessHack:
+
+- Simple mode, reading pace, reduce motion and wide spacing (above).
+- The medicine strength misread on the live demo (`0.25克 x 24片` read as `0.25% x 2454`) is fixed in two layers: a second read at a smaller size when the first read has a percent-times-count strength, and a rule that never speaks such a strength (the field says it is unclear).
+- The demo medicine box is drawn in the browser with an expiry of today + 3 days, so its label and result never go stale.
+- The selected demo button was unreadable (dark text on a dark background); fixed.
+- An OCR input-size experiment on all 3,045 eval images, and why it is not shipped: [`eval/CAP_NOTES.md`](eval/CAP_NOTES.md).
 
 ## Accessibility
 
