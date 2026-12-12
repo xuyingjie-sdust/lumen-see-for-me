@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ALLERGENS } from '../lib/allergens';
 import type { EndpointSettings } from '../lib/remote';
 import { t, type Lang } from '../i18n';
+import { RATES } from '../lib/readback';
 
 type Props = {
   open: boolean;
@@ -11,6 +12,12 @@ type Props = {
   vibrate: boolean;
   screenReader: boolean;
   memoryMode: 'auto' | 'low' | 'full';
+  rate: number;
+  motionOff: boolean;
+  wideSpacing: boolean;
+  onRate: (value: number) => void;
+  onMotionOff: (value: boolean) => void;
+  onWideSpacing: (value: boolean) => void;
   endpoint: EndpointSettings;
   onClose: () => void;
   onAllergies: (ids: string[]) => void;
@@ -29,6 +36,12 @@ export function SettingsDialog({
   vibrate,
   screenReader,
   memoryMode,
+  rate,
+  motionOff,
+  wideSpacing,
+  onRate,
+  onMotionOff,
+  onWideSpacing,
   endpoint,
   onClose,
   onAllergies,
@@ -93,6 +106,25 @@ export function SettingsDialog({
             {name}
           </button>
         ))}
+      </fieldset>
+      <fieldset>
+        <legend>{t(lang, 'readingGroup')}</legend>
+        <p className="fine-label">{t(lang, 'rate')}</p>
+        <div className="row">
+          {RATES.map((item) => (
+            <button key={item.id} type="button" className="btn" aria-pressed={rate === item.value} onClick={() => onRate(item.value)}>
+              {item.id === 'slower' ? t(lang, 'rateSlower') : item.id === 'slow' ? t(lang, 'rateSlow') : t(lang, 'rateNormal')}
+            </button>
+          ))}
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={motionOff} onChange={(event) => onMotionOff(event.target.checked)} />
+          <span>{t(lang, 'motionOff')}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={wideSpacing} onChange={(event) => onWideSpacing(event.target.checked)} />
+          <span>{t(lang, 'spacingWide')}</span>
+        </label>
       </fieldset>
       <label className="check">
         <input type="checkbox" checked={vibrate} onChange={(event) => onVibrate(event.target.checked)} />

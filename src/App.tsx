@@ -13,12 +13,15 @@ import { classifyPress, nextMilestones } from './lib/press.ts';
 import { describeOcrProgress, progressValue, recognizeImage, resetOcrWorker } from './lib/ocr.ts';
 import { answerQuestion } from './lib/qa.ts';
 import { askChrome, askEndpoint, type EndpointSettings } from './lib/remote.ts';
-import { SAMPLES, sampleUrl, type Sample } from './lib/samples.ts';
+import { SAMPLES, sampleCopy, sampleUrl, type Sample } from './lib/samples.ts';
+import { renderMedicineSample } from './lib/sampleRender.ts';
+import { verdictOf, verdictSpeech } from './lib/verdict.ts';
+import { parseRate, splitSentences } from './lib/readback.ts';
 import { describeScene, releaseVisionSessions } from './lib/scene.ts';
 import { startFramingGuide } from './framing/session.ts';
 import { compareMedicines, type CompareSide } from './lib/compare.ts';
 import { loadProfile, saveProfile } from './lib/profile.ts';
-import { canListen, canSpeak, isReadCommand, listenOnce, speakText, stopSpeaking } from './lib/speech.ts';
+import { canListen, canSpeak, isReadCommand, listenOnce, repeatLastSentence, speakText, stopSpeaking } from './lib/speech.ts';
 
 const EMPTY_ENDPOINT: EndpointSettings = { baseUrl: '', model: '', apiKey: '', allowText: false };
 
@@ -65,6 +68,10 @@ export default function App() {
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
+  const [simple, setSimple] = useState(() => localStorage.getItem('lumen.simple') === '1');
+  const [motionOff, setMotionOff] = useState(() => localStorage.getItem('lumen.motion') === 'off');
+  const [wideSpacing, setWideSpacing] = useState(() => localStorage.getItem('lumen.spacing') === 'wide');
+  const [rate, setRate] = useState(() => parseRate(localStorage.getItem('lumen.rate')));
   const [liveText, setLiveText] = useState('');
   const [modelPct, setModelPct] = useState<number | null>(null);
   const [endpoint, setEndpoint] = useState<EndpointSettings>(() => readStored('lumen.endpoint', EMPTY_ENDPOINT, isEndpoint));
@@ -104,6 +111,8 @@ export default function App() {
   const blobRef = useRef<Blob | null>(null);
   const heardRef = useRef(localStorage.getItem('lumen.heardDisclaimer') === '1');
   const sayRef = useRef<(text: string) => void>(() => {});
+  const lastSaidRef = useRef('');
+  const repeatRef = useRef<() => void>(() => {});
 
   const result = useMemo<ReadResult | null>(() => {
     if (!ocrText) return null;
@@ -122,8 +131,11 @@ export default function App() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.documentElement.dataset.theme = contrast ? 'contrast' : 'paper';
     document.documentElement.dataset.scale = scale;
+    document.documentElement.dataset.simple = simple ? '1' : '0';
+    document.documentElement.dataset.motion = motionOff ? 'off' : 'auto';
+    document.documentElement.dataset.spacing = wideSpacing ? 'wide' : 'normal';
     document.title = lang === 'zh' ? '流明 Lumen' : 'Lumen 流明';
-  }, [lang, contrast, scale]);
+  }, [lang, contrast, scale, simple, motionOff, wideSpacing]);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -164,10 +176,11 @@ export default function App() {
   }, []);
 
   function pulse(kind: 'tap' | 'ready' | 'alert' | 'error') {
-    vibrateNow(kind, hapticsAllowed(vibrate, reducedMotion));
+    vibrateNow(kind, hapticsAllowed(vibrate, reducedMotion || motionOff));
   }
 
   function say(text: string) {
+    lastSaidRef.current = text;
     if (screenReader) {
       stopSpeaking();
       setSpeaking(false);
@@ -177,11 +190,25 @@ export default function App() {
     }
     setLiveText('');
     stopSpeaking();
-    const started = speakText(text, lang, () => setSpeaking(false));
+    const started = speakText(text, lang, () => setSpeaking(false), rate);
     setSpeaking(started);
   }
 
+  function repeatSentence() {
+    if (screenReader) {
+      const parts = splitSentences(lastSaidRef.current);
+      const last = parts[parts.length - 1];
+      if (!last) return;
+      setLiveText('');
+      requestAnimationFrame(() => setLiveText(last));
+      return;
+    }
+    setSpeaking(repeatLastSentence());
+  }
+  repeatRef.current = repeatSentence;
+
   function speechOf(read: ReadResult): string {
+    if (simple) return verdictSpeech(read, verdictOf(read), lang);
     const full = wantsFullDisclaimer(
       heardRef.current,
       read.alerts.map((alert) => alert.id),
@@ -242,13 +269,14 @@ export default function App() {
     void runRead(next);
   }
 
-  async function useSample(sample: Sample) {
+  async function playSample(sample: Sample) {
     setActiveSample(sample.id);
     setCameraError('');
-    const response = await fetch(sampleUrl(sample.file));
-    const next = await response.blob();
-    const alt = `${t(lang, 'demoAlt')}：${lang === 'zh' ? sample.titleZh : sample.titleEn}`;
-    remember(next, sampleUrl(sample.file), alt);
+    const today = todayCivil();
+    const next = sample.dynamic ? await renderMedicineSample(today) : await (await fetch(sampleUrl(sample.file))).blob();
+    const url = sample.dynamic ? URL.createObjectURL(next) : sampleUrl(sample.file);
+    const alt = `${t(lang, 'demoAlt')}：${sampleCopy(sample, lang, today).title}`;
+    remember(next, url, alt);
     await runRead(next);
   }
 
@@ -334,6 +362,14 @@ export default function App() {
         setSpeaking(false);
         listenRef.current?.stop();
         setListening(false);
+        return;
+      }
+      if ((event.key === 'r' || event.key === 'R') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const field = event.target as HTMLElement | null;
+        const fieldTag = field?.tagName;
+        if (fieldTag === 'INPUT' || fieldTag === 'TEXTAREA' || fieldTag === 'SELECT' || field?.isContentEditable) return;
+        event.preventDefault();
+        repeatRef.current();
         return;
       }
       if (event.key !== ' ' && event.code !== 'Space') return;
@@ -562,6 +598,9 @@ export default function App() {
             <button type="button" className="btn" aria-pressed={lang === 'en'} onClick={() => setLangAndStore('en')}>
               {t(lang, 'langEn')}
             </button>
+            <button type="button" className="btn" aria-pressed={simple} onClick={() => toggleSimple()}>
+              {t(lang, 'simple')}
+            </button>
             <button type="button" className="btn" aria-pressed={contrast} onClick={() => toggleContrast()}>
               {t(lang, 'contrast')}
             </button>
@@ -586,7 +625,7 @@ export default function App() {
           </div>
         </header>
         <main id="main" className="layout">
-          <section aria-labelledby="capture-title">
+          <section className="capture" aria-labelledby="capture-title">
             <h2 id="capture-title" className="sr-only">
               {t(lang, 'goReady')}
             </h2>
@@ -631,25 +670,6 @@ export default function App() {
                 </button>
               </div>
             )}
-            <h2>{t(lang, 'samples')}</h2>
-            <ul className="samples">
-              {SAMPLES.map((sample) => (
-                <li key={sample.id}>
-                  <button
-                    type="button"
-                    className="btn sample"
-                    aria-pressed={activeSample === sample.id}
-                    onClick={() => void useSample(sample)}
-                  >
-                    <img src={sampleUrl(sample.file)} alt="" />
-                    <span>
-                      <strong>{lang === 'zh' ? sample.titleZh : sample.titleEn}</strong>
-                      <span>{lang === 'zh' ? sample.hintZh : sample.hintEn}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
           </section>
           <ResultPanel
             lang={lang}
@@ -684,7 +704,33 @@ export default function App() {
             onPlace={place}
             onRetry={retryRead}
             headingRef={headingRef}
+            simple={simple}
+            onRepeat={repeatSentence}
           />
+          <section className="demo" aria-labelledby="samples-title">
+            <h2 id="samples-title">{t(lang, 'samples')}</h2>
+            <ul className="samples">
+              {SAMPLES.map((sample) => {
+                const copy = sampleCopy(sample, lang, todayCivil());
+                return (
+                  <li key={sample.id}>
+                    <button
+                      type="button"
+                      className="btn sample"
+                      aria-pressed={activeSample === sample.id}
+                      onClick={() => void playSample(sample)}
+                    >
+                      <img src={sampleUrl(sample.file)} alt="" />
+                      <span>
+                        <strong>{copy.title}</strong>
+                        <span>{copy.hint}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </main>
         <footer className="footer">
           <p>{t(lang, 'privacy')}</p>
@@ -715,6 +761,21 @@ export default function App() {
           setScreenReader(value);
           localStorage.setItem('lumen.screenReader', value ? '1' : '0');
         }}
+        rate={rate}
+        onRate={(value) => {
+          setRate(value);
+          localStorage.setItem('lumen.rate', String(value));
+        }}
+        motionOff={motionOff}
+        onMotionOff={(value) => {
+          setMotionOff(value);
+          localStorage.setItem('lumen.motion', value ? 'off' : 'auto');
+        }}
+        wideSpacing={wideSpacing}
+        onWideSpacing={(value) => {
+          setWideSpacing(value);
+          localStorage.setItem('lumen.spacing', value ? 'wide' : 'normal');
+        }}
         memoryMode={memoryMode}
         onMemoryMode={(value) => {
           setMemoryMode(value);
@@ -740,11 +801,18 @@ export default function App() {
     setLang(next);
     localStorage.setItem('lumen.lang', next);
     if (result) {
-      const text = next === 'zh' ? result.speechZh : result.speechEn;
+      const text = simple ? verdictSpeech(result, verdictOf(result), next) : next === 'zh' ? result.speechZh : result.speechEn;
       stopSpeaking();
-      const started = speakText(text, next, () => setSpeaking(false));
+      lastSaidRef.current = text;
+      const started = speakText(text, next, () => setSpeaking(false), rate);
       setSpeaking(started);
     }
+  }
+
+  function toggleSimple() {
+    const next = !simple;
+    setSimple(next);
+    localStorage.setItem('lumen.simple', next ? '1' : '0');
   }
 
   function toggleContrast() {
