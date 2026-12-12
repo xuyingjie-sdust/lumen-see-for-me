@@ -101,6 +101,24 @@ const DOSAGE_RES = [
   /\d+(?:\.\d+)?\s*(?:mg|g|ml|毫克|克|毫升)\s*[×xX*]\s*\d+\s*[片粒袋]/gi,
 ];
 
+/**
+ * "0.25% x 2454" is what OCR makes of "0.25克 x 24片": a percent sign and a count cannot be a pack
+ * strength, and the digits after the x are garbled too. Such a read is not spoken as a strength.
+ */
+export function isImplausibleStrength(value: string): boolean {
+  return /^\s*\d+(?:[.,]\d+)?\s*%\s*[x×*]\s*\d+\s*(?:[片粒袋支包]|tablets?|capsules?)?\s*$/i.test(value);
+}
+
+/** True when any line of the read has a strength that looks like "0.25% x 2454". Used to decide on a second read. */
+export function hasImplausibleStrength(text: string): boolean {
+  return text
+    .normalize('NFKC')
+    .split('\n')
+    .some((line) => /(?<![\d.,])\d+(?:[.,]\d+)?\s*%\s*[x×*]\s*\d+\s*(?:[片粒袋支包]|tablets?|capsules?)?\s*$/i.test(line));
+}
+
+export const UNCLEAR_STRENGTH = '读不清，请看包装 / unclear, check the pack';
+
 export function extractDosages(text: string): string[] {
   const found: string[] = [];
   for (const pattern of DOSAGE_RES) {
@@ -108,6 +126,7 @@ export function extractDosages(text: string): string[] {
     for (const match of text.matchAll(re)) {
       const words = /[A-Za-z]{3,}/.test(match[0]) && !/[一-龥]/.test(match[0]);
       const value = (words ? match[0].replace(/\s+/g, ' ').trim() : match[0].replace(/\s+/g, '')).replace(/^规格[:：]/, '');
+      if (isImplausibleStrength(value)) continue;
       if (!found.includes(value)) found.push(value);
     }
   }

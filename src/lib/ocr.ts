@@ -2,6 +2,8 @@ import { enqueueModel } from './modelQueue';
 import { createWorker, PSM, type LoggerMessage, type Worker } from 'tesseract.js';
 import type { Lang } from '../i18n';
 import { joinPasses, needsSparsePass } from './ocrPasses';
+import { prepareForOcr } from './ocrInput';
+import { hasImplausibleStrength } from './extract';
 
 let workerPromise: Promise<Worker> | null = null;
 let onProgress: (message: LoggerMessage) => void = () => {};
@@ -47,6 +49,21 @@ export function getOcrWorker(): Promise<Worker> {
 export async function recognizeImage(blob: Blob, progress: (message: LoggerMessage) => void): Promise<string> {
   onProgress = progress;
   const worker = await getOcrWorker();
+  const text = await readPasses(worker, blob);
+  if (!hasImplausibleStrength(text)) return text;
+  // "0.25克 x 24片" came back as "0.25% x 2454" on a 2000 px image. Characters that tall read worse,
+  // so look again at a smaller copy and keep that read only if the strength now makes sense.
+  const smaller = await prepareForOcr(blob);
+  if (smaller === blob) return text;
+  try {
+    const again = await readPasses(worker, smaller);
+    return hasImplausibleStrength(again) ? text : again;
+  } catch {
+    return text;
+  }
+}
+
+async function readPasses(worker: Worker, blob: Blob): Promise<string> {
   const result = await worker.recognize(blob, {}, { text: true, blocks: false, hocr: false, tsv: false });
   const first = result.data.text ?? '';
   if (!needsSparsePass(first)) return first;

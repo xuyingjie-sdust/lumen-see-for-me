@@ -26,7 +26,9 @@ import {
   extractStrengths,
   priceText,
   hasMedicineCue,
+  isImplausibleStrength,
   looksLikeFoodPanel,
+  UNCLEAR_STRENGTH,
   normalizeOcr,
   signalCount,
   type Hazard,
@@ -574,7 +576,9 @@ export function analyzeLabel(
   push('title', '名称', 'Name', title);
   push('brand', '品牌', 'Brand', lineValue(text, '品牌'));
   const strengths = kind === 'medicine' ? extractStrengths(text) : [];
-  push('spec', '规格', 'Strength', lineValue(text, '规格') ?? (strengths.length ? strengths.join('，') : null));
+  const printedSpec = lineValue(text, '规格');
+  const spec = printedSpec !== null && isImplausibleStrength(printedSpec) ? UNCLEAR_STRENGTH : (printedSpec ?? (strengths.length ? strengths.join('，') : null));
+  push('spec', '规格', 'Strength', spec);
   push('net', '净含量', 'Amount', lineValue(text, '净含量'));
   push('ingredients', '配料', 'Ingredients', wrappedValue(text, '配料'));
   if (production.dates[0]) push('production', '生产日期', 'Production date', formatDate(production.dates[0], 'zh'));

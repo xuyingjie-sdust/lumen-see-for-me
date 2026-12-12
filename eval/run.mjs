@@ -153,6 +153,14 @@ async function prep(file) {
   return img.sharpen({ sigma: 0.8 }).png().toBuffer();
 }
 
+// variant cap: the app's browser OCR downscales photos whose long edge is over CAP_PX (src/lib/ocrInput.ts)
+const CAP_PX = Number(args.cap ?? 1280);
+async function capped(file) {
+  const meta = await sharp(file).metadata();
+  if (Math.max(meta.width, meta.height) <= CAP_PX) return readFileSync(file);
+  return sharp(file).flatten({ background: '#ffffff' }).resize({ width: CAP_PX, height: CAP_PX, fit: 'inside', kernel: 'lanczos3' }).png().toBuffer();
+}
+
 // ---------- OCR pool ----------
 async function makeWorker() {
   const w = await createWorker('chi_sim+eng', 1, { langPath: resolve(root, 'public/tessdata'), gzip: true });
@@ -237,6 +245,24 @@ async function main() {
             }
             secondPass = true;
           }
+        } else if (VARIANT === 'cap') {
+          const input = await capped(file);
+          await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+          const t0 = performance.now();
+          const { data } = await w.recognize(input);
+          const first = data.text ?? '';
+          text = first;
+          conf = data.confidence;
+          ocrMs = Math.round(performance.now() - t0);
+          if (needsSparsePass(first)) {
+            await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+            const t1 = performance.now();
+            const sp = await w.recognize(input);
+            await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+            ocrMs += Math.round(performance.now() - t1);
+            text = (sp.data.text ?? '').trim() ? first + '\n' + sp.data.text : first;
+            secondPass = true;
+          }
         } else if (VARIANT === 'sparse') {
           // eval-only prototype: the app's SINGLE_BLOCK pass (cached) + a second SPARSE_TEXT pass for isolated stamps
           if (!cached) throw new Error('sparse needs out/<set>-pipeline.jsonl');
@@ -263,7 +289,7 @@ async function main() {
         const row = {
           id: rec.id, set: SET, variant: TAG, text, conf, ocr_ms: ocrMs, analyze_ms: analyzeMs,
           // time from shutter to the first danger sentence being ready = OCR + rules (YOLO runs before the shutter)
-          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred, ...(VARIANT === 'v2' ? { second_pass: secondPass } : {}), ...(ppMs != null ? { pp_ms: ppMs, second_read_ms: Math.round(ocrMs + ppMs + analyzeMs) } : {}),
+          ttfa_ms: Math.round(ocrMs + analyzeMs), yolo: yoloRes, pred, ...(VARIANT === 'v2' || VARIANT === 'cap' ? { second_pass: secondPass } : {}), ...(ppMs != null ? { pp_ms: ppMs, second_read_ms: Math.round(ocrMs + ppMs + analyzeMs) } : {}),
         };
         appendFileSync(outFile, JSON.stringify(row) + '\n');
       } catch (err) {
